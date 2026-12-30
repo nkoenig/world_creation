@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.nkoenig.worldcreation'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.github.nkoenig.worldcreation'
+        minSdk 31
+        targetSdk 36
+        // Set by the build server, so that each build can replace the one before it.
+        versionCode((System.getenv('BUILD_NUMBER') ?: '1').toInteger())
+        versionName "0.1.${System.getenv('BUILD_NUMBER') ?: 'local'}"
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+    signingConfigs {
+        // A public key for test builds only. The real release key must never be in this repository.
+        test {
+            storeFile file('../test.keystore')
+            storePassword 'android'
+            keyAlias 'test'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            applicationIdSuffix '.test'
+            signingConfig signingConfigs.test
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    // Must match the version that Bevy's android-activity crate supports.
+    implementation 'androidx.games:games-activity:4.4.0'
+}

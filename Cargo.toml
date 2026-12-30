@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/sim", "crates/game"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+
+[workspace.dependencies]
+sim = { path = "crates/sim" }
+glam = "0.33"
+# Pinned on purpose. Upgrade only between milestones.
+bevy = { version = "=0.20.1", default-features = false }
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"

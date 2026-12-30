@@ -16,6 +16,8 @@ pub mod props;
 pub mod quality;
 pub mod sky;
 pub mod speed_test;
+#[cfg(test)]
+mod tests;
 pub mod village;
 
 use bevy::{

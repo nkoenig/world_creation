@@ -19,7 +19,9 @@ Drag to move, scroll to zoom, right-drag to turn. On Linux you also need the Way
 
 | Command | What it does |
 |---|---|
+| `scripts/setup.sh` | Turns on the checks that run before each commit. Run it once |
 | `cargo test --workspace` | Runs all tests |
+| `scripts/coverage.sh` | Runs all tests and fails below 90% coverage. Needs `cargo install cargo-llvm-cov` |
 | `cargo run --bin preview` | Renders pictures of the game into `preview/` |
 
 ## Get it on a phone

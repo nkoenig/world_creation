@@ -18,6 +18,7 @@ use bevy::{
         mouse::{MouseButtonInput, MouseMotion, MouseScrollUnit, MouseWheel},
         touch::{TouchInput, TouchPhase},
     },
+    light::{Cascades, DirectionalLightShadowMap},
     log::LogPlugin,
     mesh::MeshTag,
     post_process::bloom::Bloom,
@@ -532,4 +533,57 @@ fn choosing_a_place_stops_the_speed_test() {
     assert_eq!(player.get::<SpeedTest>().progress(), None);
     assert!(player.get::<SpeedTest>().report.is_none());
     assert_eq!(player.rig().level, Level::Village);
+}
+
+/// Shadows crawl and flicker when their map turns or slides by part of a texel between two frames.
+#[test]
+fn shadows_hold_still_while_the_camera_moves() {
+    let mut player = Player::new();
+    player.go("Village");
+    player.wait(2.0);
+    let map = player.get::<crate::WorldMap>().0.clone();
+    let hut = map.places()[0].center(&map);
+    // Where a fixed point of the village falls on the shadow map, in texels.
+    let texel = |player: &mut Player| {
+        let world = player.app.world_mut();
+        let cascades = world.query::<&Cascades>().iter(world).find(|c| !c.cascades.is_empty()).expect("the sun has shadows");
+        let cascade = &cascades.cascades.values().next().unwrap()[0];
+        let clip = cascade.clip_from_world.project_point3(hut);
+        clip.truncate() * world.resource::<DirectionalLightShadowMap>().size as f32 / 2.0
+    };
+    let mut before = texel(&mut player);
+    let mut moved = 0.0f32;
+    for _ in 0..60 {
+        let view = &mut player.rig().view;
+        view.focus = (view.focus + view.forward * 0.0003).normalize();
+        view.distance *= 1.003;
+        player.frames(1, FRAME);
+        let after = texel(&mut player);
+        let step = after - before;
+        assert!((step - step.round()).abs().max_element() < 0.05, "{step}");
+        moved += step.length();
+        before = after;
+    }
+    assert!(moved > 50.0, "the shadow map follows the camera");
+}
+
+#[test]
+fn the_sun_catches_up_after_a_long_walk() {
+    let mut player = Player::new();
+    player.go("Village");
+    player.wait(2.0);
+    let sun = |player: &mut Player| {
+        let world = player.app.world_mut();
+        world.query::<(&Transform, &DirectionalLight)>().iter(world).find(|l| l.1.shadow_maps_enabled).unwrap().0.rotation
+    };
+    let (start, focus) = (sun(&mut player), player.rig().view.focus);
+    let east = focus.any_orthonormal_vector();
+    player.rig().view.focus = (focus + east * 0.4).normalize();
+    player.frames(1, FRAME);
+    assert!(sun(&mut player).angle_between(start) < 0.1, "no sudden jump");
+    player.wait(8.0);
+    let rest = sun(&mut player);
+    assert!(rest.angle_between(start) > 0.3);
+    player.wait(1.0);
+    assert_eq!(sun(&mut player), rest);
 }

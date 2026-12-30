@@ -69,7 +69,7 @@ The icosahedron has 20 triangular faces. Each face is the root of a tree of tria
 | Lightning | A flash mesh and a brief light. Limited to 2 flashes a second, off with reduced flashing |
 | Day and night | One sun. Windows and fires glow through glowing materials, not real lights |
 
-**Lights:** one sun with shadows, on at village and low region level only. At most 4 small extra lights on screen, such as campfires.
+**Lights:** one sun with shadows, on at village and low region level only. While shadows can be seen, the sun stands still: turning it with the camera made every shadow flicker. It catches up when the player has moved about 150 units away. At most 4 small extra lights on screen, such as campfires.
 
 **No screen-space ambient occlusion.** Effects that process the whole screen are costly on phones. Soft contact shading is painted into vertex colors and drawn as a dark blob under each creature and house.
 

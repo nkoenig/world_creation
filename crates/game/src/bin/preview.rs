@@ -13,12 +13,16 @@ use std::time::Duration;
 use world_creation::{
     GamePlugin, WorldMap,
     camera::{Rig, View},
-    planet::Chunks,
+    creature_kit::{Body, Species},
+    meshes::facing,
+    planet::{Chunks, matte},
     quality::{Quality, WorldImage, blank},
     render_plugin,
 };
 
-const SHOTS: [&str; 6] = ["space", "coast", "region", "low", "village", "street"];
+const SHOTS: [&str; 7] = ["space", "coast", "region", "low", "village", "street", "creatures"];
+/// Middle of the row of placeholder creatures, on the meadow across the river.
+const LINE_UP: (f32, f32) = (24.0, -1.0);
 
 #[derive(Resource)]
 struct Work {
@@ -52,7 +56,7 @@ fn main() {
         .insert_resource(Quality::Medium)
         .add_plugins(GamePlugin)
         .insert_resource(Work { left, settled: 0, frames: 0, saving: None })
-        .add_systems(Startup, size_picture)
+        .add_systems(Startup, (size_picture, line_up))
         .add_systems(Last, take_pictures)
         .run();
 }
@@ -60,6 +64,20 @@ fn main() {
 fn size_picture(picture: Res<WorldImage>, mut images: ResMut<Assets<Image>>) {
     let size = if std::env::var_os("PREVIEW_SMALL").is_some() { UVec2::new(960, 432) } else { UVec2::new(1920, 864) };
     images.insert(&picture.0, blank(size)).expect("the picture exists");
+}
+
+/// One of each placeholder. The meadow is out of sight in the other pictures that show creatures.
+fn line_up(mut commands: Commands, map: Res<WorldMap>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
+    let material = materials.add(matte());
+    for (k, species) in Species::PLACEHOLDERS.iter().enumerate() {
+        let x = LINE_UP.0 + (k as f32 - 2.5) * 1.25;
+        let (position, up) = map.0.stand((x, LINE_UP.1));
+        // Long bodies turn sideways, to show the whole shape.
+        let side = if species.body == Body::FourLegs { 9.0 } else { 1.5 };
+        let (toward, _) = map.0.stand((LINE_UP.0 + side, LINE_UP.1 - 6.0));
+        let place = facing(position, up, toward, 1.0);
+        commands.spawn((Mesh3d(meshes.add(species.shape(true).into_mesh())), MeshMaterial3d(material.clone()), place));
+    }
 }
 
 fn view(name: &str, map: &WorldMap) -> View {
@@ -70,6 +88,7 @@ fn view(name: &str, map: &WorldMap) -> View {
         "region" => View::region(site),
         "low" => View { distance: 85.0, ..View::village(site) },
         "village" => View::village(site),
+        "creatures" => View { focus: site.direction(LINE_UP.0, LINE_UP.1 + 1.0), distance: 5.6, ..View::village(site) },
         _ => View { focus: site.direction(-2.0, 0.5), distance: 10.0, ..View::village(site) },
     }
 }

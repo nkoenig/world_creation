@@ -17,16 +17,29 @@ pub struct Shape {
     normals: Vec<[f32; 3]>,
     colors: Vec<[f32; 4]>,
     parts: Vec<[f32; 2]>,
+    pivots: Vec<[f32; 2]>,
     indices: Vec<u32>,
     /// Around and down, for `ball`.
     pub ball_detail: (u32, u32),
     /// Which moving part new points belong to. Only creatures use it.
     pub part: f32,
+    /// The point that part turns around. Only creatures use it.
+    pub pivot: Vec3,
 }
 
 impl Default for Shape {
     fn default() -> Self {
-        Self { positions: vec![], normals: vec![], colors: vec![], parts: vec![], indices: vec![], ball_detail: (10, 7), part: 0.0 }
+        Self {
+            positions: vec![],
+            normals: vec![],
+            colors: vec![],
+            parts: vec![],
+            pivots: vec![],
+            indices: vec![],
+            ball_detail: (10, 7),
+            part: 0.0,
+            pivot: Vec3::ZERO,
+        }
     }
 }
 
@@ -39,11 +52,18 @@ impl Shape {
         self.indices.len() / 3
     }
 
+    /// Lowest and highest corner of the box around everything.
+    pub fn bounds(&self) -> (Vec3, Vec3) {
+        let points = || self.positions.iter().map(|&p| Vec3::from(p));
+        (points().fold(Vec3::INFINITY, Vec3::min), points().fold(Vec3::NEG_INFINITY, Vec3::max))
+    }
+
     fn point(&mut self, p: Vec3, n: Vec3, c: Rgb) {
         self.positions.push(p.into());
         self.normals.push(n.into());
         self.colors.push([c[0], c[1], c[2], 1.0]);
-        self.parts.push([self.part, 0.0]);
+        self.parts.push([self.part, self.pivot.x]);
+        self.pivots.push([self.pivot.y, self.pivot.z]);
     }
 
     /// One flat-shaded triangle, counter-clockwise seen from outside.
@@ -67,10 +87,11 @@ impl Shape {
             .with_inserted_indices(Indices::U32(self.indices))
     }
 
-    /// Like `into_mesh`, and keeps the part numbers for the creature shader.
+    /// Like `into_mesh`, and keeps the part numbers and pivots for the creature shader.
     pub fn into_creature_mesh(mut self) -> Mesh {
         let parts = std::mem::take(&mut self.parts);
-        self.into_mesh().with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, parts)
+        let pivots = std::mem::take(&mut self.pivots);
+        self.into_mesh().with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, parts).with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, pivots)
     }
 
     pub fn ball(&mut self, t: Transform, color: Rgb) {

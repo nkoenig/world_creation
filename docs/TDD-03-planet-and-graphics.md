@@ -85,6 +85,8 @@ Instancing only works while the mesh and material are the same, so every per-cre
 
 **Limits:** 1,500 triangles per creature up close and 300 farther away. The codex and creature builder use a 6,000-triangle version with a real skeleton.
 
+**Built so far:** `creature_kit.rs` makes a mesh from a `Species`: 3 bodies, 4 heads, 4 leg sets, 4 tails and 5 patterns, all placeholder shapes. Each point stores its part number and the point it turns around, so one shader moves every body plan. Tests check all 960 combinations. The far version has up to 400 triangles for now. Trait parts are still to come.
+
 **Creature kit for the MVP:** 3 body plans (two legs, four legs, slider), 4 heads, 4 leg sets, 4 tails, 5 patterns, plus one part for each trait.
 
 **What the actors do:** each actor picks a task that matches its village's real state: farming if food is low, lounging if spoiled, repairing after a quake. Actors walk on a small path grid around the village. They have no effect on the simulation.
@@ -143,7 +145,7 @@ The style in words: Rounded shapes, soft bevels, painted color with little textu
 
 **How it goes beyond Stardew Valley:** Stardew Valley uses 2D pixel art with a fixed view. We add real depth, moving light and shadow, smooth animation, weather and free zoom. ART-7 in the PRD is the final test.
 
-**Art guide (due in M0):** one page with a 32-color palette, 3 creature drawings, 1 house per age and 5 "never do this" examples. The design team's creature drawings are a great place to start.
+**Art guide:** [ART.md](ART.md) has the 32-color palette, the creature parts, the house rules and 5 "never do this" examples. Its creatures are placeholders until the design team's drawings arrive. Houses for later ages are added with each age.
 
 **Process**
 

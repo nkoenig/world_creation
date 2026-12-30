@@ -4,11 +4,13 @@
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
 
 pub mod camera;
+pub mod creature_kit;
 pub mod creatures;
 pub mod hud;
 pub mod lifecycle;
 pub mod look;
 pub mod meshes;
+pub mod picture_check;
 pub mod planet;
 pub mod props;
 pub mod quality;

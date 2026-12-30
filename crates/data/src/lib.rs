@@ -7,6 +7,26 @@ use sim::{
     wishes::LONGEST_REST,
 };
 
+/// Texts that the game shows by name.
+const NEWS: [&str; 16] = [
+    "wish.granted",
+    "wish.eased",
+    "wish.gone",
+    "wish.made",
+    "news.spoiled",
+    "news.unspoiled",
+    "news.founded",
+    "news.moved",
+    "news.gone",
+    "news.started_again",
+    "news.invented",
+    "news.not_swayed",
+    "news.saving",
+    "news.backup",
+    "news.damaged",
+    "why.whisper",
+];
+
 /// The rules, or a list of everything that is wrong with the files.
 pub fn load() -> Result<Rules, Vec<String>> {
     let rules = Rules {
@@ -84,8 +104,11 @@ pub fn check(rules: &Rules) -> Vec<String> {
             need(!field.is_worked_out(), format!("wish {id}: {field:?} is worked out and cannot be changed"));
         }
     }
-    for key in Reason::ALL.iter().map(|r| r.key()).chain(["wish.granted", "wish.eased", "wish.gone"]) {
+    for key in Reason::ALL.iter().map(|r| r.key()).chain(NEWS) {
         need(rules.text.contains_key(key), format!("text: {key} is missing"));
+    }
+    for (id, _) in rules.powers.iter().filter(|(_, p)| !p.flip_side.is_empty()) {
+        need(rules.text.contains_key(&format!("flip.{id}")), format!("text: flip.{id} is missing"));
     }
     problems
 }

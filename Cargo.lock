@@ -5511,6 +5511,8 @@ name = "world_creation"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "data",
+ "save",
  "sim",
 ]
 

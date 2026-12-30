@@ -30,6 +30,11 @@ pub(crate) fn years(years: f32) -> u64 {
 
 impl World {
     pub fn new(seed: u32, rules: Arc<Rules>, grid: Arc<TileGrid>) -> Self {
+        Self::with_dice(seed, seed, rules, grid)
+    }
+
+    /// `seed` shapes the land and `dice` decides everything that happens on it.
+    pub fn with_dice(seed: u32, dice: u32, rules: Arc<Rules>, grid: Arc<TileGrid>) -> Self {
         let land = Land::new(&grid, &Terrain::new(seed), &rules);
         let home = land.valley[0];
         let state = State {
@@ -44,7 +49,7 @@ impl World {
             reading: None,
             pending: Vec::new(),
             recent_wishes: Vec::new(),
-            random: Streams::new(seed),
+            random: Streams::new(dice),
             next_id: 1,
         };
         let mut world = Self { state, rules, grid, events: Vec::new() };

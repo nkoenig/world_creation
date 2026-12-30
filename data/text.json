@@ -26,5 +26,21 @@
   "why.mood": "They just felt like it.",
   "wish.granted": "Wish granted! They are cheering.",
   "wish.eased": "The trouble passed by itself.",
-  "wish.gone": "The village is empty now."
+  "wish.gone": "The village is empty now.",
+  "wish.made": "{name} made a wish. Tap the star!",
+  "news.spoiled": "{name} is spoiled! They stopped working.",
+  "news.unspoiled": "{name} got up and started working again.",
+  "news.founded": "{name} is a new village!",
+  "news.moved": "{name} moved to a new place.",
+  "news.gone": "Everyone has left {name}.",
+  "news.started_again": "Only a few are left in {name}. They are tough.",
+  "news.invented": "They discovered {name}!",
+  "news.not_swayed": "{name} heard you, but did something else.",
+  "news.saving": "The game could not save. Is the device full?",
+  "news.backup": "The last save was damaged, so this is a slightly older one.",
+  "news.damaged": "The saved world could not be read, so here is a new one.",
+  "flip.rain": "So much rain! Low ground is flooding.",
+  "flip.dry_spell": "The crops are drying out.",
+  "flip.lightning": "Fire! Some homes are burning.",
+  "flip.bless_home": "The neighbors are jealous."
 }

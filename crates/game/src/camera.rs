@@ -129,6 +129,27 @@ impl Rig {
         *self.eye.up()
     }
 
+    /// Where a point on the planet is on the screen, if the camera can see that side.
+    pub fn project(&self, point: Vec3, screen: Vec2) -> Option<Vec2> {
+        let eye = self.eye.translation;
+        let near_side = point.normalize().dot(eye.normalize()) > (RADIUS - 5.0) / eye.length();
+        let p = self.eye.rotation.inverse() * (point - eye);
+        let scale = screen.y / 2.0 / (FIELD_OF_VIEW / 2.0).tan();
+        (near_side && p.z < -0.1).then(|| screen / 2.0 + Vec2::new(p.x, -p.y) / -p.z * scale)
+    }
+
+    /// The direction from the planet's middle to the ground under a point on the screen.
+    pub fn ground_at(&self, position: Vec2, screen: Vec2) -> Option<Vec3> {
+        let scale = screen.y / 2.0 / (FIELD_OF_VIEW / 2.0).tan();
+        let p = position - screen / 2.0;
+        let ray = self.eye.rotation * Vec3::new(p.x, -p.y, -scale).normalize();
+        let eye = self.eye.translation;
+        let radius = RADIUS + self.ground;
+        let b = eye.dot(ray);
+        let inside = b * b - eye.length_squared() + radius * radius;
+        (inside >= 0.0 && b < 0.0).then(|| (eye + ray * (-b - inside.sqrt())).normalize())
+    }
+
     pub fn is_flying(&self) -> bool {
         self.flight.is_some()
     }
@@ -380,6 +401,22 @@ mod tests {
             assert!(view.forward.distance(goal.forward) < 1e-2, "{t}: {} {}", view.forward, goal.forward);
             assert!((view.distance / goal.distance - 1.0).abs() < 1e-3);
         }
+    }
+
+    #[test]
+    fn screen_and_ground_agree() {
+        let map = crate::WorldMap::new(0).0;
+        let mut rig = Rig::new(View::region(&map.terrain.site));
+        rig.update_eye(&map);
+        let screen = Vec2::new(960.0, 432.0);
+        for place in [Vec2::new(480.0, 216.0), Vec2::new(200.0, 300.0), Vec2::new(800.0, 150.0)] {
+            let ground = rig.ground_at(place, screen).unwrap();
+            assert!(rig.project(ground * RADIUS, screen).unwrap().distance(place) < 0.5);
+        }
+        assert!(rig.project(-rig.view.focus * RADIUS, screen).is_none());
+        rig.view.distance = 2650.0;
+        rig.update_eye(&map);
+        assert!(rig.ground_at(Vec2::ZERO, screen).is_none(), "the corner shows only space");
     }
 
     #[test]

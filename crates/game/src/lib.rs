@@ -5,6 +5,7 @@
 
 pub mod camera;
 pub mod creatures;
+pub mod effects;
 pub mod hud;
 pub mod lifecycle;
 pub mod look;
@@ -12,8 +13,10 @@ pub mod meshes;
 pub mod planet;
 pub mod props;
 pub mod quality;
+pub mod saving;
 pub mod sky;
 pub mod speed_test;
+pub mod valley;
 pub mod village;
 
 use bevy::{
@@ -26,22 +29,44 @@ use bevy::{
     window::WindowMode,
 };
 use sim::{Terrain, VillageLayout, WorldClock};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
-/// Everything about the world that does not change in M0. Shared with the terrain threads.
+/// The shape of the land and where villages stand. Shared with the terrain threads.
 #[derive(Resource, Clone)]
 pub struct WorldMap(pub Arc<Map>);
 
 pub struct Map {
     pub terrain: Terrain,
-    pub village: VillageLayout,
+    places: RwLock<Arc<Vec<Arc<Place>>>>,
+}
+
+/// How one village looks right now. A change makes a new one.
+pub struct Place {
+    pub id: sim::state::VillageId,
+    pub tile: u32,
+    /// Room for every house it could ever have.
+    pub plan: Arc<VillageLayout>,
+    /// The houses that are built.
+    pub layout: VillageLayout,
+    /// Spoiled villages and burnt ones have crooked houses.
+    pub worn: bool,
+    /// They have learned to make fire.
+    pub fire: bool,
+}
+
+impl Map {
+    pub fn places(&self) -> Arc<Vec<Arc<Place>>> {
+        self.places.read().unwrap().clone()
+    }
+
+    fn set_places(&self, places: Vec<Arc<Place>>) {
+        *self.places.write().unwrap() = Arc::new(places);
+    }
 }
 
 impl WorldMap {
     pub fn new(seed: u32) -> Self {
-        let terrain = Terrain::new(seed);
-        let village = VillageLayout::new(&terrain);
-        Self(Arc::new(Map { terrain, village }))
+        Self(Arc::new(Map { terrain: Terrain::new(seed), places: RwLock::default() }))
     }
 }
 
@@ -53,14 +78,16 @@ pub struct GamePlugin;
 
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(WorldMap::new(0)).init_resource::<Clock>().add_plugins((
+        app.insert_resource(WorldMap::new(valley::SEED)).init_resource::<Clock>().add_plugins((
             lifecycle::LifecyclePlugin,
+            valley::ValleyPlugin,
             quality::QualityPlugin,
             camera::CameraPlugin,
             sky::SkyPlugin,
             planet::PlanetPlugin,
             village::VillagePlugin,
             creatures::CreaturePlugin,
+            effects::EffectsPlugin,
         ));
     }
 }
@@ -99,6 +126,6 @@ pub fn main() {
                 ..default()
             },
         ))
-        .add_plugins((GamePlugin, hud::HudPlugin, speed_test::SpeedTestPlugin))
+        .add_plugins((saving::SavingPlugin, GamePlugin, hud::HudPlugin, speed_test::SpeedTestPlugin))
         .run();
 }

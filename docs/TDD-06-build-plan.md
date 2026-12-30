@@ -33,7 +33,7 @@ Tasks are ordered so that each milestone can be played. Claude writes all of the
 
 **Gate:** the M0 test table in TDD-03, and no crash or lost state in task 0.8. This also decides whether we stay with Bevy. Do not start M1 until it passes.
 
-**Results so far (2026-12-30, Pixel 10 Pro):** the app installs and runs, at 55 fps with smooth scrolling. That is well above the 30 fps goal, so we stay with Bevy. This phone is faster than the mid-range target, so the goal is not proven there yet. Still to test: leaving and returning 20 times, 20 minutes at village level, and a slower device. M1 starts with the simulation, which does not depend on Bevy, while those tests finish.
+**Results so far (2026-12-30, Pixel 10 Pro):** the app installs and runs, at 55 fps with smooth scrolling. That is well above the 30 fps goal, so we stay with Bevy. This phone is faster than the mid-range target, so the goal is not proven there yet. Switching to another app and back keeps your place. Still to test: a screen lock and a phone call, repeated switching, 20 minutes at village level, and a slower device. M1 starts with the simulation, which does not depend on Bevy, while those tests finish.
 
 ### M1: One valley
 

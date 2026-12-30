@@ -33,15 +33,15 @@ jobs:
       - name: The simulation must not depend on Bevy
         run: scripts/check-sim.sh
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Render preview pictures
-        run: cargo run --locked --bin preview
-        env:
-          PREVIEW_SMALL: 1
+      - name: Preview pictures must match the approved ones
+        run: cargo run --locked --bin preview -- --check
+      # Also when they do not match, so the new pictures can be looked at.
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: preview-pictures
           path: preview/*.png
-          if-no-files-found: error
+          if-no-files-found: warn
 
   # Runs every test, and fails if they reach less than 90% of the code.
   tests:

@@ -31,7 +31,7 @@ use bevy::{
     window::{AppLifecycle, PrimaryWindow},
     winit::WinitPlugin,
 };
-use sim::{Speed, clock::TICKS_PER_YEAR};
+use sim::Speed;
 use std::time::Duration;
 
 const FRAME: f32 = 1.0 / 30.0;
@@ -95,6 +95,16 @@ impl Player {
         self.app.world().resource::<T>()
     }
 
+    /// Changes the world behind the player's back.
+    pub fn change(&mut self, change: impl FnOnce(&mut sim::State)) {
+        self.app.world_mut().resource_mut::<Valley>().change(change);
+        self.frames(3, FRAME);
+    }
+
+    pub fn state(&self) -> &sim::State {
+        self.get::<Valley>().world().state()
+    }
+
     pub fn rig(&mut self) -> Mut<'_, Rig> {
         self.app.world_mut().resource_mut::<Rig>()
     }
@@ -132,19 +142,23 @@ impl Player {
         self.frames(1, FRAME);
     }
 
-    fn texts(&mut self) -> Vec<String> {
+    pub fn texts(&mut self) -> Vec<String> {
         let world = self.app.world_mut();
         world.query::<(&Text, &InheritedVisibility)>().iter(world).filter(|t| t.1.get()).map(|t| t.0.0.clone()).collect()
     }
 
-    fn sees(&mut self, words: &str) -> bool {
+    pub fn sees(&mut self, words: &str) -> bool {
         self.texts().iter().any(|t| t.contains(words))
     }
 
     /// Finds a button by the first line of words on it, as a player would, and taps it.
     pub fn press(&mut self, label: &str) {
         let world = self.app.world_mut();
-        let button = world.query::<(&Text, &ChildOf)>().iter(world).find(|(text, _)| text.0.lines().next() == Some(label)).map(|(_, parent)| parent.parent());
+        let button = world
+            .query::<(&Text, &ChildOf)>()
+            .iter(world)
+            .find(|(text, _)| text.0.lines().next() == Some(label))
+            .map(|(_, parent)| parent.parent());
         let button = button.unwrap_or_else(|| panic!("no button says {label}"));
         let node = world.get::<ComputedNode>(button).unwrap();
         let place = world.get::<UiGlobalTransform>(button).unwrap().translation * node.inverse_scale_factor();
@@ -439,7 +453,7 @@ fn double_speed_runs_the_world_twice_as_fast() {
 #[test]
 fn each_quality_level_changes_the_picture() {
     let mut valley = Valley::new(3);
-    valley.fast_forward(14 * TICKS_PER_YEAR);
+    valley.change(|s| s.villages[0].population = 100.0);
     let mut player = Player::with(valley);
     player.go("Village");
     player.wait(2.0);
@@ -452,7 +466,7 @@ fn each_quality_level_changes_the_picture() {
         (world.resource::<Assets<Image>>().get(picture).unwrap().size(), bloom, fxaa, msaa, shadows)
     };
     let everyone = player.creatures_shown();
-    assert!(everyone > 60);
+    assert!(everyone > 60, "{everyone} of {}", player.population());
     player.press("Menu");
     assert_eq!(look(&mut player), (UVec2::new(1024, 576), true, true, Msaa::Off, 1));
     player.press("Graphics: Medium");

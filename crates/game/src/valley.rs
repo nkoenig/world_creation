@@ -60,6 +60,14 @@ impl Valley {
         }
     }
 
+    /// Sets the scene for a test.
+    #[cfg(test)]
+    pub fn change(&mut self, change: impl FnOnce(&mut sim::State)) {
+        let mut state = self.world.state().clone();
+        change(&mut state);
+        self.world = SimWorld::from_state(state, RULES.clone(), GRID.clone());
+    }
+
     pub fn order(&mut self, order: Order) {
         self.orders.push(order);
     }

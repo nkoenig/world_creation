@@ -5,6 +5,8 @@
 
 mod cards;
 mod pieces;
+#[cfg(test)]
+mod tests;
 
 use crate::{
     Clock, WorldMap,

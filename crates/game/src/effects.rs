@@ -301,3 +301,9 @@ fn ring(
 pub fn reach(radius_tiles: u32) -> f32 {
     if radius_tiles == 0 { 13.0 } else { TILE * (radius_tiles as f32 + 0.4) }
 }
+
+/// How many clouds, flashes and rings there are.
+#[cfg(test)]
+pub fn count(world: &mut World) -> usize {
+    world.query_filtered::<(), Or<(With<OfSpell>, With<Brief>, With<Ring>)>>().iter(world).count()
+}

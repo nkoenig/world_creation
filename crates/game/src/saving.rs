@@ -124,6 +124,37 @@ fn keep(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tests::Player;
+    use bevy::window::AppLifecycle;
+
+    #[test]
+    fn the_game_saves_by_itself_and_when_the_player_leaves() {
+        let folder = std::env::temp_dir().join(format!("world-auto-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let mut player = Player::new();
+        player.app.insert_resource(Saver { trouble: Some("news.backup"), ..Saver::new(folder.clone()) }).add_systems(Last, keep);
+        player.wait(0.1);
+        assert!(player.sees("The last save was damaged"));
+        player.wait(SAVE_EVERY - 5.0);
+        assert!(matches!(save::load(&folder), Loaded::Nothing));
+        player.wait(6.0);
+        for _ in 0..100 {
+            std::thread::sleep(Duration::from_millis(10));
+            player.wait(0.01);
+            if player.get::<Saver>().waiting == 0 {
+                break;
+            }
+        }
+        let first = open(&folder).0.world().state().tick;
+        assert!(first > 100);
+
+        player.app.world_mut().write_message(AppLifecycle::WillSuspend);
+        player.wait(0.1);
+        let (saved, trouble) = open(&folder);
+        assert_eq!((saved.world().hash(), trouble), (player.get::<Valley>().world().hash(), None));
+        assert!(saved.world().state().tick > first);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[test]
     fn a_world_comes_back_where_it_was_left() {

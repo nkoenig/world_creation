@@ -44,7 +44,7 @@ Tasks are ordered so that each milestone can be played. Claude writes all of the
 | 1.3 | Food, population, wellbeing | TDD-02 s4 |
 | 1.4 | Belief, grit and their meters | TDD-02 s5, s6 |
 | 1.5 | Power system with rain, dry spell, lightning, bless a home and whisper | TDD-04 s1 |
-| 1.6 | Wishes, 5 types | TDD-04 s2 |
+| 1.6 | Wishes, 6 types | TDD-04 s2 |
 | 1.7 | Village card, wish card, power card | TDD-05 |
 | 1.8 | Balance runner with the first automated players | section 4 |
 
@@ -132,7 +132,19 @@ The `runner` crate runs the simulation with no graphics, many worlds at once, an
 | Only disasters | Never gives | Low population, takes at least 1.5 times as long to reach Farming |
 | Random | Any allowed action | Never crashes, never loses the last village |
 
-These results are the pass mark for tuning. They are **not** proven yet. The formulas have only been checked by hand at expected populations. Expect the numbers to change.
+These results are the pass mark for tuning. A smaller, slightly looser version of this table runs with every `cargo test`.
+
+**M1 results** (32 worlds of 500 years, Stone age only, with 6 wishes and 5 powers):
+
+| Automated player | Median year of the Farming age | Compared with balanced |
+|---|---|---|
+| Balanced | 180 | |
+| Grant everything | 392 | 2.2 times as long |
+| Do nothing | 275 | 1.5 times |
+| Only disasters | 287 | 1.6 times |
+| Random | 230 | 1.3 times |
+
+The numbers show that restraint wins. They cannot show whether it is fun. Run it with `cargo run --release -p runner -- 100 600 results.csv`.
 
 **CSV columns:** seed, player, year, age, population, villages, species, belief, average grit, average wellbeing, average awe, wishes granted, wishes ignored, chaos events.
 

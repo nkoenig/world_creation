@@ -60,19 +60,25 @@ The simulation knows nothing about graphics. This lets us run thousands of world
 Cargo.toml            workspace with one pinned Bevy version
 crates/
   sim/                simulation core
-    world.rs            all saved state
+    state.rs            all saved state
+    world.rs            one world: commands in, ticks, events out
     clock.rs            fixed ticks
-    commands.rs         everything the player can do
-    events.rs           everything the world can report
-    systems/            climate, food, population, belief, grit, evolution,
-                        free_will, wishes, chaos, ages, codex
-    worldgen/           planet generation
-  data/               loads and checks the JSON files (M1)
+    events.rs           commands, refusals, events and reasons
+    rules.rs            the shape of the JSON files
+    random.rs           named random streams
+    land.rs             ground, weather and floods
+    life.rs             food, population, wellbeing, belief, grit
+    powers.rs           what powers do
+    will.rs             village decisions
+    wishes.rs           wishes
+    later               evolution, chaos, ages, codex, planet generation
+  data/               loads and checks the JSON files
+  save/               writes worlds to disk, with backups
   game/               Bevy app, as plugins:
                         planet, water, weather, creatures, buildings,
                         camera, effects, ui, audio, saving, settings.
                       Also the `preview` tool, which renders pictures for reviews
-  runner/             headless balance runner (M1)
+  runner/             headless balance runner
 data/                 JSON: ages, traits, powers, wishes, chaos, biomes, balance
 assets/               models, textures, sounds, fonts, with LICENSES.md
 android/              Gradle project that wraps the game
@@ -84,8 +90,9 @@ Each part of `game` is a Bevy plugin. Bevy entities exist only for things on scr
 
 ```rust
 pub enum Command {
-    CastPower { power: PowerId, tile: TileId, aim: Aim },
+    CastPower { power: PowerId, tile: TileId, idea: Option<Action> },
     DismissWish { wish: WishId },
+    ReadWish { wish: Option<WishId> },                // its timer stops while the card is open
     NudgeEvolution { species: SpeciesId, trait_id: TraitId },
     RenameSpecies { species: SpeciesId, name: String },
     SetFocus { region: RegionId, zoom: ZoomLevel },   // tells chaos where the player looks
@@ -123,7 +130,7 @@ Every `Reason` has a key such as `belief.up.festival` that points to short text.
 
 ### Randomness
 
-All chance comes from named random streams stored in the save: `worldgen`, `climate`, `free_will`, `evolution`, `chaos` and `wishes`. We use a random generator whose output is fixed by its specification, such as ChaCha8. The same version, seed and commands give the same world on the same machine. Matching results across different devices is not promised, because small floating-point differences can occur.
+All chance comes from named random streams stored in the save: `worldgen`, `climate`, `free_will`, `powers`, `evolution`, `chaos` and `wishes`. M1 has the four it needs. We use a random generator whose output is fixed by its specification, such as ChaCha8. The same version, seed and commands give the same world on the same machine. Matching results across different devices is not promised, because small floating-point differences can occur.
 
 ## 5. Data files
 

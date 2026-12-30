@@ -1,0 +1,66 @@
+{
+  "whisper": {
+    "name": "Whisper",
+    "level": "village",
+    "family": "boon",
+    "cost_share": 0.04,
+    "radius_tiles": 0,
+    "effects": ["suggest"],
+    "flip_side": [],
+    "counts_as_gift": false,
+    "good_text": "Gives them an idea",
+    "risky_text": "They might do the opposite"
+  },
+  "bless_home": {
+    "name": "Bless a home",
+    "level": "village",
+    "family": "boon",
+    "cost_share": 0.05,
+    "radius_tiles": 0,
+    "effects": [
+      { "village": { "field": "joy", "amount": 30 } },
+      { "village": { "field": "shelter", "amount": 15 } },
+      { "village": { "field": "food", "amount": 0.3 } }
+    ],
+    "flip_side": [{ "chance": 0.4, "delay_years": 0.5, "effect": { "village": { "field": "joy", "amount": -25 } } }],
+    "counts_as_gift": true,
+    "good_text": "One home is happy and healthy",
+    "risky_text": "Neighbors might get jealous"
+  },
+  "lightning": {
+    "name": "Lightning",
+    "level": "village",
+    "family": "disaster",
+    "cost_share": 0.06,
+    "radius_tiles": 0,
+    "effects": [{ "teach": { "invention": "fire" } }, { "village": { "field": "safety", "amount": -25 } }, { "village": { "field": "joy", "amount": -15 } }],
+    "flip_side": [{ "chance": 0.7, "delay_years": 0.05, "effect": { "fire": { "damage": 30 } } }],
+    "counts_as_gift": false,
+    "good_text": "They look up in awe and learn fire",
+    "risky_text": "Homes will likely burn, unless the ground is wet"
+  },
+  "dry_spell": {
+    "name": "Dry spell",
+    "level": "region",
+    "family": "disaster",
+    "cost_share": 0.1,
+    "radius_tiles": 2,
+    "effects": [{ "moisture": { "amount": -35, "years": 2 } }, { "village": { "field": "joy", "amount": -10 } }, { "village": { "field": "safety", "amount": -15 } }],
+    "flip_side": [{ "chance": 0.5, "delay_years": 0.5, "effect": { "fertility": { "amount": -1.0, "years": 2 } } }],
+    "counts_as_gift": false,
+    "good_text": "Floods dry up and creatures toughen up",
+    "risky_text": "Crops might fail"
+  },
+  "rain": {
+    "name": "Rain",
+    "level": "region",
+    "family": "boon",
+    "cost_share": 0.12,
+    "radius_tiles": 2,
+    "effects": [{ "moisture": { "amount": 30, "years": 2 } }, { "fertility": { "amount": 1.5, "years": 2 } }],
+    "flip_side": [{ "chance": 0.35, "delay_years": 0.5, "effect": { "flood": { "amount": 45 } } }],
+    "counts_as_gift": true,
+    "good_text": "Crops grow and rivers fill",
+    "risky_text": "Low ground might flood"
+  }
+}

@@ -9,23 +9,24 @@
 Powers are data. Code provides a small set of effects that data can combine, so most new powers need no new code.
 
 ```json
-{
-  "id": "rain",
+"rain": {
+  "name": "Rain",
   "level": "region",
   "family": "boon",
   "cost_share": 0.12,
-  "unlock_age": "stone",
-  "area": { "shape": "disc", "radius_tiles": 4 },
+  "radius_tiles": 2,
   "effects": [
-    { "type": "tile_change", "field": "moisture", "amount": 30, "years": 2 },
-    { "type": "fertility_boost", "amount": 1.5, "years": 2 }
+    { "moisture": { "amount": 30, "years": 2 } },
+    { "fertility": { "amount": 1.5, "years": 2 } }
   ],
-  "flip_side": [
-    { "type": "flood", "where": "low_ground", "chance": 0.35, "delay_years": 0.5 }
-  ],
-  "counts_as_gift": true
+  "flip_side": [{ "chance": 0.35, "delay_years": 0.5, "effect": { "flood": { "amount": 45 } } }],
+  "counts_as_gift": true,
+  "good_text": "Crops grow and rivers fill",
+  "risky_text": "Low ground might flood"
 }
 ```
+
+The radius is 2 tiles rather than 4, so that in one valley the player has to choose who gets the rain. A whisper is not a gift, because it only gives them an idea.
 
 **Cost** = `cost_share` x the tank size for the current age, rounded up.
 
@@ -75,24 +76,25 @@ A wonder is a permanent landmark with a lasting effect within 5 tiles. Only one 
 Twice a year, if fewer than 3 wishes are open, look for villages with a real problem or desire. Score each as `urgency + time since that village last asked + variety bonus`, then open the best one if it passes a threshold.
 
 ```json
-{
-  "id": "river_dried",
-  "when": { "field": "water", "below": 20 },
+"river_dried": {
+  "when": [{ "field": "water", "below": 38 }],
   "text": "Our river dried up. Can you bring water?",
-  "granted_if": { "field": "water", "above": 45 },
-  "suggests": ["rain", "move_river"],
-  "open_years": 6,
-  "if_granted": { "awe": 10, "wellbeing": 5 },
-  "if_ignored": [
-    { "chance": 0.5, "result": "solve_alone", "text": "They dug a well!", "grit": 6 },
-    { "chance": 0.3, "result": "move_away" },
-    { "chance": 0.2, "result": "suffer", "wellbeing": -10 }
-  ]
+  "granted_if": { "field": "water", "above": 50 },
+  "rest_years": 5,
+  "suggests": ["rain"],
+  "alone": { "text": "They dug a well!", "changes": [{ "field": "wells", "amount": 10 }] },
+  "otherwise": [
+    { "weight": 3, "text": "They packed up and went to look for water.", "moves": true },
+    { "weight": 2, "text": "They are thirsty and tired.", "changes": [{ "field": "wellbeing", "amount": -10 }] }
+  ],
+  "if_granted": [{ "field": "awe", "amount": 10 }, { "field": "wellbeing", "amount": 5 }]
 }
 ```
 
 - `granted_if` looks at the world, not at which power was used. Any clever solution counts (WSH-3).
-- The chance of solving alone rises with grit: `0.2 + 0.6 * grit / 100` replaces the first chance, and the others share the rest.
+- The chance of solving alone rises with grit: `0.2 + 0.6 * grit / 100`. Otherwise one of the other outcomes happens, by weight.
+- Wells and flood walls that villages build wear out slowly, so trouble can return.
+- `rest_years` is how long a village waits before asking for the same thing again.
 - A wish stays open for 6 years, which is 3 minutes at 1x. At most 3 are open.
 - If the player is reading a wish card, its timer stops.
 
@@ -112,6 +114,8 @@ Twice a year, if fewer than 3 wishes are open, look for villages with a real pro
 | What is over that mountain? | Curious and well fed |
 | We want a sign you are there | Low awe |
 | Bring us breakfast in bed | Spoiled |
+
+M1 has six: the river, empty fields, rising water, crowding, wanting a sign, and breakfast in bed.
 
 **Conflicting wishes (P1):** if two villages share a cause, such as one river, their wishes are linked. Granting one makes the other harder.
 
@@ -163,21 +167,27 @@ The trickster character (Q2) would sit on top of this director as a face and a v
 ## 4. Ages and inventions
 
 ```
-ideas per year = sqrt( sum over villages of  population * wellbeing/100 * g(grit) )
+ideas per year = sqrt( sum over villages of  population * wellbeing/100 * hardy(grit) * wonder(awe) * calm(safety) )
+
+hardy  = 0 when spoiled, rising in a straight line to 1 at grit 45
+wonder = 0.4 with no awe, rising to 1 at awe 50
+calm   = safety / 60, at most 1
 ```
+
+Spoiled villages invent nothing (GRT-2). `wonder` makes ignoring the world a poor plan, and `calm` makes terror a poor plan. Both were added in M1, because without them the automated players in TDD-06 did too well.
 
 Ideas fill the current invention. The villages choose what to invent next, based on their needs. Five of the six inventions begin the next age.
 
 | Age | Ideas per invention | Inventions |
 |---|---|---|
-| Stone | 340 | Fire, stone tools, shelters, clothing, language, art |
+| Stone | 380 | Fire, stone tools, shelters, clothing, language, art |
 | Farming | 1,140 | Crops, taming, pottery, boats, wheel, calendar |
 | Metal | 2,370 | Smelting, walls, roads, writing, money, sails |
 | Machine | 4,120 | Steam, trains, printing, medicine, factories, clocks |
 | Electric | 5,630 | Light, radio, flight, plastics, computers, clean power |
 | Space | 6,360 | Rockets, satellites, domes, robots, star maps, seed ship |
 
-These costs follow from the target lengths in the PRD and the expected populations in TDD-02. For example, 150 creatures at wellbeing 60 make 9.5 ideas a year. The stone age lasts 180 years, so five inventions cost about 340 each.
+These costs follow from the target lengths in the PRD and the expected populations in TDD-02. For example, 150 creatures at wellbeing 60 make 9.5 ideas a year. The stone age lasts 180 years, so five inventions cost about 340 each. M1 balancing moved the Stone age to 380. The later ages have not been balanced yet.
 
 **In the space age** the seed ship must be one of the five. Launching it plays the ending. The player can then keep going, or start a new world whose first creature begins with one trait from any codex species (AGE-4).
 

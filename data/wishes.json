@@ -1,0 +1,78 @@
+{
+  "river_dried": {
+    "when": [{ "field": "water", "below": 38 }],
+    "text": "Our river dried up. Can you bring water?",
+    "granted_if": { "field": "water", "above": 50 },
+    "rest_years": 5,
+    "suggests": ["rain"],
+    "alone": { "text": "They dug a well!", "changes": [{ "field": "wells", "amount": 10 }] },
+    "otherwise": [
+      { "weight": 3, "text": "They packed up and went to look for water.", "moves": true },
+      { "weight": 2, "text": "They are thirsty and tired.", "changes": [{ "field": "wellbeing", "amount": -10 }] }
+    ],
+    "if_granted": [{ "field": "awe", "amount": 10 }, { "field": "wellbeing", "amount": 5 }]
+  },
+  "fields_empty": {
+    "when": [{ "field": "food", "below": 0.5 }],
+    "text": "Our fields are empty and our bellies rumble. Help us eat?",
+    "granted_if": { "field": "food", "above": 0.8 },
+    "rest_years": 5,
+    "suggests": ["rain", "bless_home"],
+    "alone": { "text": "They found berries and shared them!", "changes": [{ "field": "food", "amount": 0.5 }] },
+    "otherwise": [
+      { "weight": 2, "text": "They went to look for better land.", "moves": true },
+      { "weight": 3, "text": "They went to bed hungry.", "changes": [{ "field": "wellbeing", "amount": -10 }, { "field": "population", "amount": -0.05 }] }
+    ],
+    "if_granted": [{ "field": "awe", "amount": 10 }, { "field": "wellbeing", "amount": 5 }]
+  },
+  "water_rising": {
+    "when": [{ "field": "flood", "above": 30 }],
+    "text": "The water keeps rising. Can you dry it up?",
+    "granted_if": { "field": "flood", "below": 8 },
+    "rest_years": 4,
+    "suggests": ["dry_spell"],
+    "alone": { "text": "They built a wall of mud. It works!", "changes": [{ "field": "dikes", "amount": 0.4 }] },
+    "otherwise": [
+      { "weight": 3, "text": "They moved to higher ground.", "moves": true },
+      { "weight": 2, "text": "Their beds are soggy.", "changes": [{ "field": "shelter", "amount": -20 }, { "field": "wellbeing", "amount": -8 }] }
+    ],
+    "if_granted": [{ "field": "awe", "amount": 10 }, { "field": "wellbeing", "amount": 5 }]
+  },
+  "too_crowded": {
+    "when": [{ "field": "crowding", "above": 88 }, { "field": "water", "above": 40 }],
+    "text": "We are bumping elbows! Can we have more room?",
+    "granted_if": { "field": "crowding", "below": 75 },
+    "rest_years": 9,
+    "suggests": ["whisper", "rain"],
+    "alone": { "text": "They cleared new fields!", "changes": [{ "field": "food", "amount": 0.4 }, { "field": "joy", "amount": 5 }] },
+    "otherwise": [
+      { "weight": 2, "text": "They argued about whose bed is whose.", "changes": [{ "field": "joy", "amount": -20 }] },
+      { "weight": 1, "text": "Some of them wandered off.", "changes": [{ "field": "population", "amount": -0.15 }] }
+    ],
+    "if_granted": [{ "field": "awe", "amount": 10 }, { "field": "joy", "amount": 10 }]
+  },
+  "want_sign": {
+    "when": [{ "field": "awe", "below": 34 }],
+    "text": "It has been so quiet. Is anybody up there?",
+    "granted_if": { "field": "awe", "above": 39 },
+    "rest_years": 14,
+    "suggests": ["lightning", "bless_home"],
+    "alone": { "text": "They made up their own stories about the sky.", "changes": [{ "field": "joy", "amount": 15 }] },
+    "otherwise": [
+      { "weight": 1, "text": "They shrugged and stopped looking up.", "changes": [{ "field": "awe", "amount": -5 }] }
+    ],
+    "if_granted": [{ "field": "awe", "amount": 10 }, { "field": "joy", "amount": 10 }]
+  },
+  "breakfast_in_bed": {
+    "when": [{ "field": "grit", "below": 30 }, { "field": "joy", "below": 78 }],
+    "text": "We are too comfy to get up. Breakfast in bed, please?",
+    "granted_if": { "field": "joy", "above": 85 },
+    "rest_years": 3,
+    "suggests": ["bless_home"],
+    "alone": { "text": "They got up and made breakfast. It was burnt, but they were proud!", "changes": [{ "field": "joy", "amount": 10 }] },
+    "otherwise": [
+      { "weight": 1, "text": "They grumbled and went back to sleep.", "changes": [{ "field": "joy", "amount": -10 }] }
+    ],
+    "if_granted": [{ "field": "awe", "amount": 3 }]
+  }
+}

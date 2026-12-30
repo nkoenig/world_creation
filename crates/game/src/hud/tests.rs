@@ -16,7 +16,11 @@ fn at(level: Level) -> Player {
     let mut player = Player::new();
     match level {
         Level::Planet => {}
-        Level::Region => player.press("Go to the valley"),
+        Level::Region => {
+            player.press("Go to the valley");
+            assert!(player.sees("They live their own lives"));
+            player.press("Watch them");
+        }
         Level::Village => player.go("Village"),
     }
     player.wait(2.0);
@@ -341,12 +345,15 @@ fn news_is_told_in_words() {
         ),
         (Event::Spoiled { village }, format!("{name} is spoiled!")),
         (Event::NoLongerSpoiled { village }, format!("{name} got up")),
-        (Event::VillageFounded { village, from: village, tile: 1 }, format!("{name} is a new village!")),
-        (Event::VillageMoved { village, from: 1, to: 2 }, format!("{name} moved")),
-        (Event::VillageGone { village: 777 }, "Everyone has left They.".into()),
+        (Event::VillageFounded { village, from: village, tile: 1 }, format!("Some friends left home and started a new village, {name}!")),
+        (Event::VillageMoved { village, from: 1, to: 2 }, format!("Everyone in {name} moved away")),
+        (Event::VillageGone { village: 777 }, "Too few were left in They, so it is empty now.".into()),
         (Event::StartedAgain { village }, format!("Only a few are left in {name}")),
         (Event::InventionMade { invention: "stone_tools".into() }, "They discovered stone tools!".into()),
-        (Event::GritChanged { village, amount: 5.0, reason: Reason::GritSurvived }, format!("{name}: They got through hard times.")),
+        (
+            Event::GritChanged { village, amount: 5.0, reason: Reason::GritSurvived },
+            format!("{name}: They got through hard times and are tougher now."),
+        ),
         (Event::FlipSide { power: "rain".into(), tile: 1 }, "Low ground is flooding.".into()),
     ];
     for (event, words) in news {
@@ -364,6 +371,21 @@ fn news_is_told_in_words() {
 }
 
 #[test]
+fn a_visitor_hears_only_big_news_of_other_villages() {
+    let mut player = at(Level::Village);
+    let here = player.state().villages[0].id;
+    let survived = |village| News(Event::GritChanged { village, amount: 5.0, reason: Reason::GritSurvived });
+    player.app.world_mut().write_message(survived(777));
+    player.wait(0.1);
+    assert!(!player.sees("They got through hard times"));
+    player.app.world_mut().write_message(survived(here));
+    player.app.world_mut().write_message(News(Event::VillageGone { village: 777 }));
+    player.wait(0.1);
+    assert!(player.sees("They got through hard times"));
+    assert!(player.sees("it is empty now"));
+}
+
+#[test]
 fn every_button_is_big_enough_for_a_finger() {
     let mut player = at(Level::Village);
     for level in ["Village", "Region", "Space"] {
@@ -378,6 +400,18 @@ fn every_button_is_big_enough_for_a_finger() {
         }
         player.press("Close");
     }
+}
+
+#[test]
+fn the_camera_goes_along_when_a_village_moves() {
+    let mut player = at(Level::Village);
+    let (village, from) = (player.state().villages[0].id, player.state().villages[0].tile);
+    let to = player.state().land.valley[12];
+    let there = player.get::<crate::WorldMap>().0.tile_ground(to).normalize();
+    assert!(player.rig().view.focus.distance(there) > 0.02);
+    player.app.world_mut().write_message(News(Event::VillageMoved { village, from, to }));
+    player.wait(2.0);
+    assert!(player.rig().view.focus.distance(there) < 1e-3);
 }
 
 #[test]

@@ -5,6 +5,7 @@ use crate::{
     events::{Event, Reason, WishEnding},
     rules::Outcome,
     state::{VillageId, Wish, WishId},
+    will::HOME,
     world::{World, years},
 };
 
@@ -83,18 +84,18 @@ impl World {
         let rules = self.rules.clone();
         let Some(wish) = self.take_wish(id) else { return };
         let k = self.index(wish.village).expect("wishes close when their village goes");
-        let key = if ending == WishEnding::Granted {
+        let text = if ending == WishEnding::Granted {
             for change in &rules.wishes[&wish.kind].if_granted {
                 self.change(k, change.field, change.amount);
             }
             // The gift that granted it should not count against itself.
             let crowding = self.gift_crowding(k, 1);
             self.change_grit(k, -rules.balance.grit.wish_granted * crowding, Reason::GritWish);
-            "wish.granted"
+            rules.text["wish.granted"].clone()
         } else {
-            "wish.eased"
+            rules.wishes[&wish.kind].eased.clone()
         };
-        self.close(wish, ending, rules.text[key].clone());
+        self.close(wish, ending, text);
     }
 
     /// Time ran out, or the player said no. Tough villages usually manage by themselves (WSH-4).
@@ -105,7 +106,7 @@ impl World {
         let kind = &rules.wishes[&wish.kind];
         let chance = rules.balance.wish.alone_base + rules.balance.wish.alone_grit * self.state.villages[k].grit / 100.0;
         let alone = self.state.random.wishes.chance(chance);
-        let outcome = if alone { &kind.alone } else { self.pick_outcome(&kind.otherwise) };
+        let outcome = if alone { &kind.alone } else { self.pick_outcome(&kind.otherwise, k != HOME) };
         for change in &outcome.changes {
             self.change(k, change.field, change.amount);
         }
@@ -118,7 +119,9 @@ impl World {
         self.close(wish, if alone { WishEnding::Alone } else { WishEnding::Unsolved }, outcome.text.clone());
     }
 
-    fn pick_outcome<'a>(&mut self, outcomes: &'a [Outcome]) -> &'a Outcome {
+    /// The first village never packs up and leaves, so the player always has a home to come back to.
+    fn pick_outcome<'a>(&mut self, outcomes: &'a [Outcome], may_move: bool) -> &'a Outcome {
+        let outcomes: Vec<&Outcome> = outcomes.iter().filter(|o| may_move || !o.moves).collect();
         let total: f32 = outcomes.iter().map(|o| o.weight).sum();
         let mut roll = self.state.random.wishes.range(0.0, total);
         outcomes

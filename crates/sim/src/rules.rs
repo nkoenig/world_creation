@@ -252,6 +252,8 @@ pub struct WishKind {
     pub rest_years: f32,
     /// Powers that usually help. Any other solution counts too.
     pub suggests: Vec<String>,
+    /// What the player reads when the trouble passes by itself.
+    pub eased: String,
     /// What happens when the village solves it without help.
     pub alone: Outcome,
     /// One of these happens when it does not.

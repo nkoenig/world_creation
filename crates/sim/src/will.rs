@@ -9,6 +9,8 @@ use crate::{
 
 const WHISPER: f32 = 0.4;
 const STUBBORN: f32 = 0.7;
+/// The oldest village. Villages are kept in the order they were founded.
+pub(crate) const HOME: usize = 0;
 
 impl World {
     /// Scores every action and does the best one. `whisper` is an idea from the player.
@@ -26,6 +28,10 @@ impl World {
         let mut best = (f32::MIN, Action::Build, [Reason::NeedShelter, Reason::Mood]);
         for action in Action::CHOICES {
             let luck = self.state.random.free_will.range(0.0, 0.2);
+            // The first village is home. It only leaves when the player asked for that.
+            if action == Action::Move && k == HOME && (contrary || idea != Some(Action::Move)) {
+                continue;
+            }
             let Some((need, need_reason)) = self.need(k, action) else { continue };
             let (nature, nature_reason) = nature(personality, action);
             let mut parts = [
@@ -146,6 +152,10 @@ impl World {
         v.wells = 0.0;
         v.dikes = 0.0;
         v.food = v.food.max(0.3);
+        v.doing = Action::Move;
+        if v.why[0] != Reason::NeedSafety {
+            v.why = [Reason::NeedSafety, v.why[0]];
+        }
         let village = v.id;
         self.events.push(Event::VillageMoved { village, from, to });
     }

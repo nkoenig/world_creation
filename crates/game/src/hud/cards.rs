@@ -225,6 +225,18 @@ pub fn menu(desk: &Desk, quality: Quality) -> Vec<Piece> {
     ])]
 }
 
+pub fn welcome(world: &World) -> Vec<Piece> {
+    let name = &world.state().villages[0].name;
+    vec![Piece::Panel(vec![
+        text(format!("This is {name}"), 18.0),
+        text(
+            "They live their own lives and make their own choices.\nMessages at the top tell you what they are up to.\nA gold star means that they have a wish.",
+            15.0,
+        ),
+        Piece::Row(vec![strong(Press::Close, "Watch them")]),
+    ])]
+}
+
 pub fn ask_new() -> Vec<Piece> {
     vec![Piece::Panel(vec![
         text("Start a new world? This one will be gone for good.", 18.0),

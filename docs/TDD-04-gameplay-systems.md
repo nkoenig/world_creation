@@ -82,6 +82,7 @@ Twice a year, if fewer than 3 wishes are open, look for villages with a real pro
   "granted_if": { "field": "water", "above": 50 },
   "rest_years": 5,
   "suggests": ["rain"],
+  "eased": "The river is flowing again.",
   "alone": { "text": "They dug a well!", "changes": [{ "field": "wells", "amount": 10 }] },
   "otherwise": [
     { "weight": 3, "text": "They packed up and went to look for water.", "moves": true },
@@ -95,6 +96,8 @@ Twice a year, if fewer than 3 wishes are open, look for villages with a real pro
 - The chance of solving alone rises with grit: `0.2 + 0.6 * grit / 100`. Otherwise one of the other outcomes happens, by weight.
 - Wells and flood walls that villages build wear out slowly, so trouble can return.
 - `rest_years` is how long a village waits before asking for the same thing again.
+- `eased` is what the player reads when the trouble passes by itself.
+- Endings with `moves` do not happen to the first village.
 - A wish stays open for 6 years, which is 3 minutes at 1x. At most 3 are open.
 - If the player is reading a wish card, its timer stops.
 

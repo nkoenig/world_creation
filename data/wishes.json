@@ -5,6 +5,7 @@
     "granted_if": { "field": "water", "above": 50 },
     "rest_years": 5,
     "suggests": ["rain"],
+    "eased": "The river is flowing again.",
     "alone": { "text": "They dug a well!", "changes": [{ "field": "wells", "amount": 10 }] },
     "otherwise": [
       { "weight": 3, "text": "They packed up and went to look for water.", "moves": true },
@@ -18,6 +19,7 @@
     "granted_if": { "field": "food", "above": 0.8 },
     "rest_years": 5,
     "suggests": ["rain", "bless_home"],
+    "eased": "The fields filled up again.",
     "alone": { "text": "They found berries and shared them!", "changes": [{ "field": "food", "amount": 0.5 }] },
     "otherwise": [
       { "weight": 2, "text": "They went to look for better land.", "moves": true },
@@ -31,6 +33,7 @@
     "granted_if": { "field": "flood", "below": 8 },
     "rest_years": 4,
     "suggests": ["dry_spell"],
+    "eased": "The water went down by itself.",
     "alone": { "text": "They built a wall of mud. It works!", "changes": [{ "field": "dikes", "amount": 0.4 }] },
     "otherwise": [
       { "weight": 3, "text": "They moved to higher ground.", "moves": true },
@@ -44,6 +47,7 @@
     "granted_if": { "field": "crowding", "below": 75 },
     "rest_years": 9,
     "suggests": ["whisper", "rain"],
+    "eased": "There is room for everyone again.",
     "alone": { "text": "They cleared new fields!", "changes": [{ "field": "food", "amount": 0.4 }, { "field": "joy", "amount": 5 }] },
     "otherwise": [
       { "weight": 2, "text": "They argued about whose bed is whose.", "changes": [{ "field": "joy", "amount": -20 }] },
@@ -57,6 +61,7 @@
     "granted_if": { "field": "awe", "above": 39 },
     "rest_years": 14,
     "suggests": ["lightning", "bless_home"],
+    "eased": "They feel that somebody is watching over them.",
     "alone": { "text": "They made up their own stories about the sky.", "changes": [{ "field": "joy", "amount": 15 }] },
     "otherwise": [
       { "weight": 1, "text": "They shrugged and stopped looking up.", "changes": [{ "field": "awe", "amount": -5 }] }
@@ -69,6 +74,7 @@
     "granted_if": { "field": "joy", "above": 85 },
     "rest_years": 3,
     "suggests": ["bless_home"],
+    "eased": "They cheered up without breakfast.",
     "alone": { "text": "They got up and made breakfast. It was burnt, but they were proud!", "changes": [{ "field": "joy", "amount": 10 }] },
     "otherwise": [
       { "weight": 1, "text": "They grumbled and went back to sleep.", "changes": [{ "field": "joy", "amount": -10 }] }

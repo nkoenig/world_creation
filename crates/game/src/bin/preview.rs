@@ -31,7 +31,7 @@ use world_creation::{
     valley::Valley,
 };
 
-const SHOTS: [&str; 15] = [
+const SHOTS: [&str; 16] = [
     "space",
     "coast",
     "region",
@@ -46,6 +46,7 @@ const SHOTS: [&str; 15] = [
     "play-wish",
     "play-whisper",
     "play-menu",
+    "play-welcome",
     // Rain stays until the end, so it comes last.
     "play-rain",
 ];
@@ -173,7 +174,7 @@ fn view(name: &str, map: &WorldMap) -> View {
     match name {
         "space" | "play-space" => View::space(site),
         "coast" => View { distance: 900.0, ..View::region(site) },
-        "region" | "play-region" | "play-rain" | "play-menu" => View::region(site),
+        "region" | "play-region" | "play-rain" | "play-menu" | "play-welcome" => View::region(site),
         "low" => View { distance: 85.0, ..View::village(site) },
         "village" | "play-village" | "play-card" | "play-wish" | "play-whisper" => View::village(site),
         "creatures" => View { focus: site.direction(LINE_UP.0, LINE_UP.1 + 1.0), distance: 5.6, ..View::village(site) },
@@ -266,6 +267,7 @@ fn take_pictures(
                 Card::Power("dry_spell".into())
             }
             "play-menu" => Card::Menu,
+            "play-welcome" => Card::Welcome,
             _ => Card::None,
         };
     }

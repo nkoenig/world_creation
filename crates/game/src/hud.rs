@@ -22,7 +22,7 @@ use crate::{
 use bevy::{prelude::*, render::renderer::RenderAdapterInfo, ui::UiGlobalTransform};
 use pieces::{Piece, spawn};
 use sim::{
-    Action, Command as Order, Event as SimEvent, Reason, Speed,
+    Action, Command as Order, Event as SimEvent, Reason, Speed, WishEnding,
     rules::Level as PowerLevel,
     state::{VillageId, WishId},
 };
@@ -30,6 +30,10 @@ use std::collections::BTreeMap;
 
 const TOAST_SECONDS: f32 = 5.5;
 const MOST_TOASTS: usize = 3;
+/// A world is new for this many ticks, which is one year.
+const NEW_WORLD: u64 = sim::clock::TICKS_PER_YEAR;
+/// The camera goes along when a village this close to the middle of the screen moves away.
+const WATCHING: f32 = 60.0;
 /// A tap this close to a village or its star means the village.
 const TAP_REACH: f32 = 46.0;
 /// Village powers go to the nearest village within this distance of the middle of the screen.
@@ -69,6 +73,8 @@ pub enum Card {
     Village(VillageId),
     Menu,
     AskNew,
+    /// Shown once in a new world.
+    Welcome,
 }
 
 /// What the interface remembers.
@@ -83,6 +89,7 @@ pub struct Desk {
     target: Option<VillageId>,
     whispered: Option<VillageId>,
     readout: String,
+    welcomed: bool,
 }
 
 impl Desk {
@@ -127,7 +134,7 @@ impl Plugin for HudPlugin {
             .init_resource::<SpeedTest>()
             .add_systems(Startup, setup)
             .add_systems(PreUpdate, (note_button_areas, listen.after(ValleySet)))
-            .add_systems(Update, (press, take_aim, readout, refresh, name_tags).chain().after(crate::camera::CameraSet));
+            .add_systems(Update, (press, go_along, take_aim, readout, refresh, name_tags).chain().after(crate::camera::CameraSet));
     }
 }
 
@@ -248,7 +255,13 @@ fn press(
                 let view = rig.view;
                 rig.fly(View { distance: View::region(site).distance, ..view });
             }
-            Press::Region => rig.fly(View::region(site)),
+            Press::Region => {
+                rig.fly(View::region(site));
+                if state.tick < NEW_WORLD && !desk.welcomed {
+                    desk.welcomed = true;
+                    desk.card = Card::Welcome;
+                }
+            }
             Press::Village => match cards::nearest(&map.0, &rig, f32::MAX) {
                 Some(village) => look_at(village, &mut rig, true),
                 None => rig.fly(View::village(site)),
@@ -282,6 +295,19 @@ fn press(
     let reading = if let Card::Wish(id) = desk.card { Some(id) } else { None };
     if valley.world().state().reading != reading && valley.world().check(&Order::ReadWish { wish: reading }).is_ok() {
         valley.order(Order::ReadWish { wish: reading });
+    }
+}
+
+/// Follows a village that packs up while the player is watching it, so it never just vanishes.
+fn go_along(mut news: MessageReader<News>, map: Res<WorldMap>, mut rig: ResMut<Rig>) {
+    for News(event) in news.read() {
+        if let SimEvent::VillageMoved { from, to, .. } = event
+            && rig.level == Level::Village
+            && map.0.tile_ground(*from).normalize().distance(rig.view.focus) * sim::RADIUS < WATCHING
+        {
+            let site = sim::Site::new(map.0.tile_ground(*to).normalize());
+            rig.fly(View { focus: site.up, ..View::village(&site) });
+        }
     }
 }
 
@@ -341,9 +367,12 @@ fn listen(
     saver: Option<ResMut<Saver>>,
     time: Res<Time<Real>>,
     session: Res<Session>,
+    (map, rig): (Res<WorldMap>, Res<Rig>),
     mut desk: ResMut<Desk>,
 ) {
     let desk = &mut *desk;
+    // Someone who visits one village does not want to hear the small news of all the others.
+    let visiting = if rig.level == Level::Village { cards::nearest(&map.0, &rig, WATCHING) } else { None };
     let text = &valley.world().rules().text;
     for v in &valley.world().state().villages {
         desk.names.entry(v.id).or_insert_with(|| v.name.clone());
@@ -354,6 +383,9 @@ fn listen(
         desk.say(text[key].clone());
     }
     for News(event) in news.read() {
+        if visiting.is_some_and(|here| small_news_of(event).is_some_and(|village| village != here)) {
+            continue;
+        }
         let named = |key: &str, village: &VillageId| text[key].replace("{name}", desk.names.get(village).map_or("They", |n| n));
         let message = match event {
             SimEvent::WishOpened { village, .. } => named("wish.made", village),
@@ -385,6 +417,18 @@ fn listen(
         desk.explain = (desk.explain - dt).max(0.0);
         desk.toasts.iter_mut().for_each(|t| t.1 -= dt);
         desk.toasts.retain(|t| t.1 > 0.0);
+    }
+}
+
+/// The village, if this only matters to someone who is looking at it.
+fn small_news_of(event: &SimEvent) -> Option<VillageId> {
+    match event {
+        SimEvent::WishClosed { ending: WishEnding::Granted, .. } => None,
+        SimEvent::WishClosed { village, .. }
+        | SimEvent::GritChanged { village, reason: Reason::GritSurvived, .. }
+        | SimEvent::NoLongerSpoiled { village }
+        | SimEvent::VillageMoved { village, .. } => Some(*village),
+        _ => None,
     }
 }
 
@@ -430,6 +474,7 @@ fn refresh(
                 Card::Village(id) => cards::village(*id, world),
                 Card::Menu => cards::menu(&desk, *quality),
                 Card::AskNew => cards::ask_new(),
+                Card::Welcome => cards::welcome(world),
             },
             Part::Toasts => {
                 cards::toasts(desk.toasts.iter().map(|t| t.0.as_str()), test.progress().map(|p| format!("{p}\n{}", desk.readout)))

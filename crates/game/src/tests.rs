@@ -546,8 +546,9 @@ fn shadows_hold_still_while_the_camera_moves() {
     // Where a fixed point of the village falls on the shadow map, in texels.
     let texel = |player: &mut Player| {
         let world = player.app.world_mut();
+        let camera = world.query_filtered::<Entity, With<MainCamera>>().single(world).unwrap();
         let cascades = world.query::<&Cascades>().iter(world).find(|c| !c.cascades.is_empty()).expect("the sun has shadows");
-        let cascade = &cascades.cascades.values().next().unwrap()[0];
+        let cascade = &cascades.cascades[&camera][0];
         let clip = cascade.clip_from_world.project_point3(hut);
         clip.truncate() * world.resource::<DirectionalLightShadowMap>().size as f32 / 2.0
     };

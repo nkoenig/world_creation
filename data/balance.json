@@ -42,5 +42,5 @@
     "survivor_grit": 70
   },
   "wish": { "max_open": 3, "open_years": 6, "threshold": 60, "alone_base": 0.2, "alone_grit": 0.6 },
-  "ideas": { "cost": 380, "without_awe": 0.4, "full_awe": 50, "full_safety": 60, "inventions": ["fire", "stone_tools", "shelters", "clothing", "language", "art"] }
+  "ideas": { "cost": 370, "without_awe": 0.36, "full_awe": 50, "full_safety": 60, "inventions": ["fire", "stone_tools", "shelters", "clothing", "language", "art"] }
 }

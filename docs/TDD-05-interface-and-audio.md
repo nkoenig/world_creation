@@ -47,7 +47,9 @@ The first playable version is simpler, to find out whether the game is fun befor
 | Power card | Good and bad side by side in words. A ring of lights shows where it will land, and the world can be moved under it |
 | Village card | Grit, mood and food as bars, what they are doing and the two main reasons |
 | Region level | The name of each village with "Soft", "Tough", "Very tough" or "Spoiled" |
-| News | Short messages at the top, at most 3 at a time |
+| News | Short messages at the top, at most 3 at a time. Close to one village, small news of the others is left out |
+| Welcome | One card in a new world: they live their own lives, messages tell what they do, a star is a wish |
+| Moving | The camera goes along when a village moves while the player watches it |
 | Menu | Camera shortcuts, graphics quality, speed test, new world |
 
 Buttons use words. Icons, hints, tablet layout, text sizes and sound come later. Each part of the screen is a description that the game compares with the last one, so it is built again only when something in it changes (`crates/game/src/hud`).

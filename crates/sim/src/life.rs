@@ -4,6 +4,7 @@ use crate::{
     events::{Event, Reason},
     rules::Field,
     state::{Action, Village, VillageId},
+    will::HOME,
     world::{TICK_YEARS, TURN, World, years},
 };
 
@@ -225,13 +226,13 @@ impl World {
         }
     }
 
-    /// Small villages give up, but the last one always survives (CHS-4, LOS-1).
+    /// Small villages give up, but the first one always survives, so there is always a last one (CHS-4, LOS-1).
     fn watch_survival(&mut self, k: usize) {
         let life = &self.rules.balance.village;
         let (survivors, too_small) = (life.survivors, life.too_small);
         let v = &self.state.villages[k];
         let village = v.id;
-        if self.state.villages.len() == 1 {
+        if k == HOME {
             if v.population < survivors {
                 let gain = (self.rules.balance.grit.survivor_grit - v.grit).max(0.0);
                 let v = &mut self.state.villages[k];

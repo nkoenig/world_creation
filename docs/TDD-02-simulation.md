@@ -262,7 +262,7 @@ score = need * 0.5 + personality * 0.3 + whisper * 0.4 + random(0 to 0.2)
 | Hold a festival | High food and joy | Joy and awe rise |
 | Admire something else | Low awe, big landmark nearby | Belief from them stops |
 
-M1 has five of these: build, gather, found a village, move and hold a festival. Spoiled villages only lounge about, and leave 35% of their harvest in the fields.
+M1 has five of these: build, gather, found a village, move and hold a festival. The first village is home: it never moves unless the player whispers it, and it never dies out. In the first playtest it moved away while the player was watching. Spoiled villages only lounge about, and leave 35% of their harvest in the fields.
 
 **Whisper** makes the village decide at once, and adds 0.4 to one action. For stubborn villages above 0.7 there is a 30% chance it adds to the opposite action.
 

@@ -8,9 +8,8 @@ use sim::{
 };
 
 /// Texts that the game shows by name.
-const NEWS: [&str; 16] = [
+const NEWS: [&str; 15] = [
     "wish.granted",
-    "wish.eased",
     "wish.gone",
     "wish.made",
     "news.spoiled",
@@ -90,7 +89,9 @@ pub fn check(rules: &Rules) -> Vec<String> {
     for (id, wish) in &rules.wishes {
         need(!wish.when.is_empty(), format!("wish {id}: needs a cause"));
         need(words(&wish.text) <= 15, format!("wish {id}: more than 15 words"));
-        need(!wish.otherwise.is_empty(), format!("wish {id}: needs something that can go wrong"));
+        need(!wish.eased.is_empty(), format!("wish {id}: needs a text for when it passes by itself"));
+        // The first village never moves.
+        need(wish.otherwise.iter().any(|o| !o.moves), format!("wish {id}: needs something that can go wrong at home"));
         need(wish.otherwise.iter().all(|o| o.weight > 0.0), format!("wish {id}: weights must be above 0"));
         need((0.0..=LONGEST_REST).contains(&wish.rest_years), format!("wish {id}: rest_years goes from 0 to {LONGEST_REST}"));
         for power in &wish.suggests {

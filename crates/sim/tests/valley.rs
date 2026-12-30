@@ -420,19 +420,45 @@ fn an_ignored_wish_ends_after_its_time() {
 fn thirsty_villages_can_move_away() {
     let only_move = |r: &mut Rules| {
         let wish = r.wishes.get_mut("river_dried").unwrap();
-        wish.otherwise.retain(|o| o.moves);
+        // Homes have to have another ending, so it is only made unlikely.
+        wish.otherwise.iter_mut().filter(|o| !o.moves).for_each(|o| o.weight = 1e-6);
         (r.balance.wish.alone_base, r.balance.wish.alone_grit) = (0.0, 0.0);
     };
     let mut world = with_rules(only_move, |s| {
         s.tick = 58;
         soak(s, 22.0);
+        let mut second = s.villages[0].clone();
+        (second.id, second.tile) = (50, s.land.valley[40]);
+        s.villages.push(second);
+        s.wishes =
+            [1, 50].map(|village| sim::Wish { id: village + 100, village, kind: "river_dried".into(), left: 500, helped: false }).to_vec();
     });
-    let from = world.state().villages[0].tile;
-    run(&mut world, 2);
-    let wish = world.state().wishes[0].id;
-    let events = world.tick(&[Command::DismissWish { wish }]);
-    let to = world.state().villages[0].tile;
-    assert!(events.contains(&Event::VillageMoved { village: 1, from, to }) && from != to);
+    let tiles = |w: &World| (w.state().villages[0].tile, w.state().villages[1].tile);
+    let (home, from) = tiles(&world);
+    let events = world.tick(&[Command::DismissWish { wish: 101 }, Command::DismissWish { wish: 150 }]);
+    let (still_home, to) = tiles(&world);
+    assert_eq!(home, still_home, "the first village never packs up");
+    assert!(events.contains(&Event::VillageMoved { village: 50, from, to }) && from != to);
+    assert_eq!(world.state().villages[1].doing, Action::Move);
+}
+
+#[test]
+fn the_first_village_stays_for_years_unless_the_player_suggests_moving() {
+    for seed in 0..10 {
+        let mut world = world(seed);
+        let home = world.state().villages[0].tile;
+        run(&mut world, 100 * YEAR);
+        assert_eq!((world.state().villages[0].id, world.state().villages[0].tile), (1, home), "seed {seed}");
+    }
+    let mut world = set_up(|s| {
+        s.belief = 100.0;
+        let home = s.villages[0].tile as usize;
+        s.land.flood[home] = 90.0;
+        s.villages[0].personality.stubborn = 0.0;
+    });
+    let tile = world.state().villages[0].tile;
+    let events = world.tick(&[Command::CastPower { power: "whisper".into(), tile, idea: Some(Action::Move) }]);
+    assert!(events.iter().any(|e| matches!(e, Event::VillageMoved { village: 1, .. })), "{events:?}");
 }
 
 #[test]

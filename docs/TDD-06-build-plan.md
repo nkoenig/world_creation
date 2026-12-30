@@ -142,11 +142,11 @@ These results are the pass mark for tuning. A smaller, slightly looser version o
 
 | Automated player | Median year of the Farming age | Compared with balanced |
 |---|---|---|
-| Balanced | 186 | |
-| Grant everything | 414 | 2.2 times as long |
-| Do nothing | 279 | 1.5 times |
-| Only disasters | 321 | 1.7 times |
-| Random | 243 | 1.3 times |
+| Balanced | 187 | |
+| Grant everything | 400 | 2.1 times as long |
+| Do nothing | 281 | 1.5 times |
+| Only disasters | 315 | 1.7 times |
+| Random | 239 | 1.3 times |
 
 The numbers show that restraint wins. They cannot show whether it is fun. Run it with `cargo run --release -p runner -- 100 600 results.csv`.
 

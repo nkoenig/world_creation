@@ -1,0 +1,10 @@
+[package]
+name = "sim"
+description = "World simulation. Must never depend on Bevy, clocks, files or global random numbers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true

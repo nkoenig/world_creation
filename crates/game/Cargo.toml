@@ -1,0 +1,35 @@
+[package]
+name = "world_creation"
+description = "The game: draws the world and turns touches into commands."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["lib", "cdylib"]
+
+[[bin]]
+name = "world_creation"
+path = "src/bin/desktop.rs"
+
+[[bin]]
+name = "preview"
+path = "src/bin/preview.rs"
+
+[dependencies]
+sim.workspace = true
+bevy = { workspace = true, features = [
+  "std", "async_executor", "bevy_log", "bevy_asset", "bevy_winit",
+  "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_post_process", "bevy_anti_alias",
+  "tonemapping_luts", "zstd_rust", "hdr",
+  "bevy_text", "bevy_ui", "bevy_ui_render", "default_font",
+] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+bevy = { workspace = true, features = ["android-game-activity"] }
+
+# Android runs Bevy without "multi_threaded": developers report uneven frame times with it on
+# 90 and 120 Hz phones (bevyengine/bevy#26282). Terrain is built on our own threads either way.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+bevy = { workspace = true, features = ["multi_threaded", "x11", "wayland", "png"] }

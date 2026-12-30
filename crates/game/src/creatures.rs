@@ -86,7 +86,7 @@ impl Plugin for CreaturePlugin {
         app.add_plugins(MaterialPlugin::<CreatureMaterial>::default())
             .insert_resource(CreatureRng(Rng::new(5)))
             .add_systems(Startup, setup)
-            .add_systems(Update, (assign, live, show).chain().after(crate::camera::CameraSet));
+            .add_systems(Update, (assign, show, live).chain().after(crate::camera::CameraSet));
     }
 }
 

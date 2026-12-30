@@ -417,10 +417,12 @@ fn creatures_walk_to_the_campfire_cheer_and_go_home() {
     player.wait(2.0);
     let everyone = player.creatures_shown();
     player.app.world_mut().resource_mut::<Clock>().0.speed = Speed::Double;
-    let fire = player.get::<crate::WorldMap>().0.places()[0].center(&player.get::<crate::WorldMap>().0);
     let mut stories = vec![Vec::new(); Quality::MOST_CREATURES];
     for _ in 0..200 {
         player.frames(3, 0.1);
+        // Some of them may leave to start a second village.
+        let map = player.get::<crate::WorldMap>().0.clone();
+        let fires: Vec<Vec3> = map.places().iter().map(|p| p.center(&map)).collect();
         for (story, (place, motion, shown)) in stories.iter_mut().zip(player.creatures()) {
             if !shown {
                 continue;
@@ -428,9 +430,10 @@ fn creatures_walk_to_the_campfire_cheer_and_go_home() {
             if story.last() != Some(&motion) {
                 story.push(motion);
             }
+            let to_fire = fires.iter().map(|f| f.distance(place)).fold(f32::MAX, f32::min);
             // Motion 2 is cheering, which only happens around the fire.
-            assert!(motion != 2 || place.distance(fire) < 5.0);
-            assert!(place.distance(fire) < sim::village::REACH);
+            assert!(motion != 2 || to_fire < 5.0);
+            assert!(to_fire < sim::village::REACH);
         }
     }
     let whole_trip = [0, 1, 2, 1, 0];

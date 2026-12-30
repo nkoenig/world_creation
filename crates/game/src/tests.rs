@@ -79,10 +79,11 @@ impl Player {
         self.frames((seconds / FRAME).ceil() as usize, FRAME);
     }
 
-    /// Waits until all terrain for this view is built. That happens on other threads, in real time.
+    /// Waits until all terrain for this view is built. That happens on other threads, in real time,
+    /// so the game hardly moves meanwhile. Otherwise villages would change faster than a slow computer can draw them.
     pub fn settle(&mut self) {
         for _ in 0..20_000 {
-            self.frames(1, FRAME);
+            self.frames(1, 0.0001);
             if self.get::<Chunks>().missing == 0 {
                 return;
             }

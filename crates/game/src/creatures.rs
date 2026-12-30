@@ -1,13 +1,6 @@
 //! 120 creatures that share one mesh and one material, animated by the graphics chip (TDD-03 section 5).
 
-use crate::{
-    Clock, Map, Place, WorldMap,
-    camera::Rig,
-    look::{dim, hex, mix},
-    meshes::Shape,
-    quality::Quality,
-    valley::Valley,
-};
+use crate::{Clock, Map, Place, WorldMap, camera::Rig, creature_kit::Species, look::hex, meshes::Shape, quality::Quality, valley::Valley};
 use bevy::{
     asset::embedded_asset,
     light::NotShadowCaster,
@@ -27,17 +20,6 @@ use std::{f32::consts::TAU, sync::Arc};
 const FULL_DETAIL_RANGE: f32 = 45.0;
 const VISIBLE_RANGE: f32 = 190.0;
 const WALK_SPEED: f32 = 1.1;
-
-/// Moving parts. The shader has the same numbers.
-mod part {
-    pub const BODY: f32 = 0.0;
-    pub const HEAD: f32 = 1.0;
-    pub const ARM_LEFT: f32 = 2.0;
-    pub const ARM_RIGHT: f32 = 3.0;
-    pub const LEG_LEFT: f32 = 4.0;
-    pub const LEG_RIGHT: f32 = 5.0;
-    pub const TAIL: f32 = 6.0;
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u32)]
@@ -116,8 +98,8 @@ fn setup(
     mut plain_materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let shared = CreatureMeshes {
-        near: meshes.add(creature(true).into_creature_mesh()),
-        far: meshes.add(creature(false).into_creature_mesh()),
+        near: meshes.add(Species::STARTER.shape(true).into_creature_mesh()),
+        far: meshes.add(Species::STARTER.shape(false).into_creature_mesh()),
         material: materials.add(CreatureMaterial { base: crate::planet::matte(), extension: CreatureMotion::default() }),
         seconds: 0.0,
     };
@@ -340,71 +322,9 @@ fn show(rig: Res<Rig>, map: Res<WorldMap>, shared: Res<CreatureMeshes>, mut crea
     }
 }
 
-/// The first species. Feet at zero, front toward +Z, about 1 unit tall.
-fn creature(near: bool) -> Shape {
-    let mut s = Shape::default();
-    let (skin, belly, accent) = (hex(0x54b8b0), hex(0xf6ecc8), hex(0xf28c5a));
-    let shade = dim(skin, 0.62);
-    let ball = |x: f32, y: f32, z: f32, w: f32, h: f32, d: f32| Transform::from_xyz(x, y, z).with_scale(Vec3::new(w, h, d));
-    let (big, small) = if near { ((11, 8), (6, 4)) } else { ((6, 4), (4, 3)) };
-
-    s.part = part::BODY;
-    s.ball_detail = big;
-    s.ball_blend(ball(0.0, 0.42, 0.0, 0.27, 0.29, 0.25), shade, skin);
-    s.ball(ball(0.0, 0.39, 0.085, 0.205, 0.225, 0.19), belly);
-
-    s.part = part::HEAD;
-    s.ball_blend(ball(0.0, 0.84, 0.05, 0.32, 0.27, 0.27), mix(shade, skin, 0.5), skin);
-    s.ball_detail = if near { (8, 5) } else { (4, 3) };
-    s.ball(ball(0.0, 0.75, 0.2, 0.19, 0.12, 0.15), belly);
-    s.ball_detail = small;
-    for side in [-1.0f32, 1.0] {
-        s.ball(ball(0.135 * side, 0.87, 0.255, 0.085, 0.1, 0.07), hex(0xffffff));
-        s.ball(ball(0.128 * side, 0.87, 0.298, 0.055, 0.07, 0.04), hex(0x2a2238));
-        let lean = Quat::from_rotation_z(-0.55 * side);
-        s.ball_blend(ball(0.21 * side, 1.11, 0.03, 0.085, 0.2, 0.05).with_rotation(lean), skin, accent);
-        if near {
-            s.ball(ball(0.112 * side, 0.902, 0.334, 0.02, 0.02, 0.02), hex(0xffffff));
-            s.ball(ball(0.2 * side, 0.765, 0.25, 0.045, 0.028, 0.03), hex(0xff9aa0));
-            s.ball(ball(0.21 * side, 1.1, 0.072, 0.05, 0.13, 0.03).with_rotation(lean), mix(belly, accent, 0.4));
-        }
-    }
-    if near {
-        s.ball(ball(0.0, 0.805, 0.35, 0.035, 0.025, 0.025), hex(0x5a3a48));
-        s.ball(ball(0.0, 0.72, 0.335, 0.05, 0.018, 0.02), hex(0x8a3a48));
-    }
-
-    for (side, arm, leg) in [(-1.0f32, part::ARM_LEFT, part::LEG_LEFT), (1.0, part::ARM_RIGHT, part::LEG_RIGHT)] {
-        s.part = arm;
-        s.ball(ball(0.29 * side, 0.39, 0.05, 0.065, 0.16, 0.065), skin);
-        s.ball(ball(0.3 * side, 0.24, 0.05, 0.072, 0.072, 0.072), accent);
-        s.part = leg;
-        s.ball(ball(0.13 * side, 0.16, 0.0, 0.09, 0.14, 0.09), shade);
-        s.ball(ball(0.13 * side, 0.05, 0.06, 0.1, 0.055, 0.15), accent);
-    }
-
-    s.part = part::TAIL;
-    let beads = if near { 5 } else { 2 };
-    for k in 0..beads {
-        let f = k as f32 / (beads - 1) as f32;
-        let last = k + 1 == beads;
-        let size = 0.1 - 0.045 * f + if last { 0.055 } else { 0.0 };
-        s.ball(ball(0.0, 0.24 + 0.42 * f * f, -0.22 - 0.3 * f + 0.1 * f * f, size, size, size), if last { accent } else { skin });
-    }
-    s
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn creatures_stay_within_the_triangle_budget() {
-        let (near, far) = (creature(true).triangles(), creature(false).triangles());
-        println!("near {near}, far {far}");
-        assert!(near <= 1500, "near {near}");
-        assert!(far <= 400, "far {far}");
-    }
 
     #[test]
     fn tags_hold_motion_and_phase() {

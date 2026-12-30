@@ -27,7 +27,7 @@ Tasks are ordered so that each milestone can be played. Claude writes all of the
 | 0.4 | Orbit camera with pinch, spin and the three levels | TDD-03 s2 |
 | 0.5 | Ocean, sun and first ground shader | TDD-03 s4 |
 | 0.6 | 120 moving creatures and 30 houses with placeholder art | TDD-03 s5, s6 |
-| 0.7 | One-page art guide | TDD-03 s8 |
+| 0.7 | One-page [art guide](ART.md), with placeholder creatures | TDD-03 s8 |
 | 0.8 | Pause, resume, screen lock and a phone call, repeated 20 times | TDD-01 s4 |
 | 0.9 | On-screen speed readout. You run the test on both devices and send screenshots | TDD-03 s9 |
 

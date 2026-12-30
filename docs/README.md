@@ -13,6 +13,7 @@ Start with the PRD. It says what we are building and why. The TDDs say how.
 | [TDD-04 Gameplay systems](TDD-04-gameplay-systems.md) | Powers, wishes, chaos and ages |
 | [TDD-05 Interface and audio](TDD-05-interface-and-audio.md) | Screens, controls, teaching, sound |
 | [TDD-06 Build plan](TDD-06-build-plan.md) | Milestones, tasks, testing and release |
+| [Art guide](ART.md) | Palette, creature parts, houses and what never to do |
 
 ## Rules for these documents
 

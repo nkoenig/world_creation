@@ -10,8 +10,10 @@ struct Vertex {
     @builtin(instance_index) instance_index: u32,
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
-    // x is the part number.
+    // x is the part number, y is the x of the point it turns around.
     @location(2) part: vec2<f32>,
+    // The y and z of that point.
+    @location(3) pivot: vec2<f32>,
     @location(5) color: vec4<f32>,
 }
 
@@ -48,17 +50,15 @@ fn vertex(in: Vertex) -> VertexOutput {
         beat = sin((time.x * 1.9 + phase) * TAU);
     }
 
-    var pivot = vec3(0.0);
+    let pivot = vec3(in.part.y, in.pivot);
     var swing = 0.0; // forward and back
     var lift = 0.0; // sideways
     let side = select(-1.0, 1.0, part == 3u || part == 5u);
     switch part {
         case 1u: {
-            pivot = vec3(0.0, 0.66, 0.0);
             lift = beat * 0.07;
         }
         case 2u, 3u: {
-            pivot = vec3(0.27 * side, 0.52, 0.05);
             lift = 0.25 * side;
             if motion == WALK {
                 swing = beat * side * 0.6;
@@ -67,13 +67,11 @@ fn vertex(in: Vertex) -> VertexOutput {
             }
         }
         case 4u, 5u: {
-            pivot = vec3(0.13 * side, 0.26, 0.0);
             if motion == WALK {
                 swing = -beat * side * 0.7;
             }
         }
         case 6u: {
-            pivot = vec3(0.0, 0.24, -0.2);
             lift = beat * 0.3;
         }
         default: {}
@@ -96,6 +94,8 @@ fn vertex(in: Vertex) -> VertexOutput {
     out.world_normal = mesh_functions::mesh_normal_local_to_world(normal, in.instance_index);
     @if(VERTEX_UVS_A)
     out.uv = in.part;
+    @if(VERTEX_UVS_B)
+    out.uv_b = in.pivot;
     @if(VERTEX_COLORS)
     out.color = in.color;
     @if(VERTEX_OUTPUT_INSTANCE_INDEX)

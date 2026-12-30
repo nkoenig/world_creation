@@ -8,6 +8,7 @@ use crate::{
     planet::Chunks,
     quality::{MainCamera, Quality, WorldImage},
     speed_test::{SpeedTest, SpeedTestPlugin},
+    valley::Valley,
 };
 use bevy::{
     anti_alias::fxaa::Fxaa,
@@ -30,7 +31,7 @@ use bevy::{
     window::{AppLifecycle, PrimaryWindow},
     winit::WinitPlugin,
 };
-use sim::Speed;
+use sim::{Speed, clock::TICKS_PER_YEAR};
 use std::time::Duration;
 
 const FRAME: f32 = 1.0 / 30.0;
@@ -45,6 +46,10 @@ pub struct Player {
 
 impl Player {
     pub fn new() -> Self {
+        Self::with(Valley::new(crate::valley::SEED))
+    }
+
+    pub fn with(valley: Valley) -> Self {
         let no_graphics = WgpuSettings { backends: None, ..default() };
         let mut app = App::new();
         app.add_plugins(
@@ -53,6 +58,7 @@ impl Player {
                 .disable::<WinitPlugin>()
                 .disable::<LogPlugin>(),
         )
+        .insert_resource(valley)
         .add_plugins((GamePlugin, HudPlugin, SpeedTestPlugin));
         app.finish();
         app.cleanup();
@@ -135,14 +141,28 @@ impl Player {
         self.texts().iter().any(|t| t.contains(words))
     }
 
-    /// Finds a button by the words on it, as a player would, and taps it.
+    /// Finds a button by the first line of words on it, as a player would, and taps it.
     pub fn press(&mut self, label: &str) {
         let world = self.app.world_mut();
-        let button = world.query::<(&Text, &ChildOf)>().iter(world).find(|(text, _)| text.0 == label).map(|(_, parent)| parent.parent());
+        let button = world.query::<(&Text, &ChildOf)>().iter(world).find(|(text, _)| text.0.lines().next() == Some(label)).map(|(_, parent)| parent.parent());
         let button = button.unwrap_or_else(|| panic!("no button says {label}"));
         let node = world.get::<ComputedNode>(button).unwrap();
         let place = world.get::<UiGlobalTransform>(button).unwrap().translation * node.inverse_scale_factor();
         self.tap(place);
+    }
+
+    /// Chooses something from the menu, and closes the menu again.
+    pub fn go(&mut self, label: &str) {
+        self.press("Menu");
+        self.press(label);
+        if self.sees("Graphics:") {
+            self.press("Close");
+        }
+    }
+
+    /// How many creatures live in the valley.
+    fn population(&self) -> usize {
+        self.get::<Valley>().world().state().population().round() as usize
     }
 
     fn mouse(&mut self, button: MouseButton, state: ButtonState) {
@@ -186,25 +206,27 @@ fn the_game_opens_in_space_and_flies_to_the_village_and_back() {
     assert_eq!(player.creatures_shown(), 0, "creatures are too small to draw from space");
     let start = player.rig().view;
 
-    player.press("Village");
+    player.go("Village");
     assert!(player.rig().is_flying());
     player.wait(2.0);
     assert!(!player.rig().is_flying());
     assert_eq!(player.rig().level, Level::Village);
-    assert_eq!(player.creatures_shown(), Quality::MOST_CREATURES);
+    assert!(player.creatures_shown().abs_diff(player.population()) <= 2, "one actor for each creature");
     player.settle();
     player.wait(0.6);
-    assert!(player.sees("Village, 25 up"), "{:?}", player.texts());
+    player.press("Menu");
+    assert!(player.sees("k triangles"), "{:?}", player.texts());
+    player.press("Close");
 
-    player.press("Back");
+    player.go("Back");
     player.wait(2.0);
     assert_eq!(player.rig().level, Level::Planet);
     assert!(player.rig().view.focus.distance(start.focus) < 1e-3);
 
-    player.press("Region");
+    player.go("Region");
     player.wait(2.0);
     assert_eq!(player.rig().level, Level::Region);
-    player.press("Space");
+    player.go("Space");
     player.wait(2.0);
     assert_eq!(player.rig().level, Level::Planet);
 }
@@ -217,7 +239,7 @@ fn stars_and_the_glow_show_only_in_space() {
         world.query_filtered::<&Visibility, With<NoFrustumCulling>>().iter(world).filter(|v| **v != Visibility::Hidden).count()
     };
     assert_eq!(shown(&mut player), 2);
-    player.press("Village");
+    player.go("Village");
     player.wait(2.0);
     assert_eq!(shown(&mut player), 0);
 }
@@ -225,7 +247,7 @@ fn stars_and_the_glow_show_only_in_space() {
 #[test]
 fn dragging_moves_the_world_and_a_flick_keeps_it_gliding() {
     let mut player = Player::new();
-    player.press("Region");
+    player.go("Region");
     player.wait(2.0);
     let before = player.rig().view;
     let end = MIDDLE + Vec2::new(200.0, 0.0);
@@ -248,7 +270,7 @@ fn dragging_moves_the_world_and_a_flick_keeps_it_gliding() {
 #[test]
 fn pinching_zooms_and_twisting_turns() {
     let mut player = Player::new();
-    player.press("Region");
+    player.go("Region");
     player.wait(2.0);
     let before = player.rig().view;
     let (left, right) = (Vec2::new(-100.0, 0.0), Vec2::new(100.0, 0.0));
@@ -358,7 +380,7 @@ fn a_problem_from_last_time_is_shown_once() {
 #[test]
 fn the_pause_button_stops_creatures_and_time() {
     let mut player = Player::new();
-    player.press("Village");
+    player.go("Village");
     player.wait(2.0);
     player.press("Pause");
     assert_eq!(player.get::<Clock>().0.speed, Speed::Paused);
@@ -377,14 +399,18 @@ fn the_pause_button_stops_creatures_and_time() {
 #[test]
 fn creatures_walk_to_the_campfire_cheer_and_go_home() {
     let mut player = Player::new();
-    player.press("Village");
+    player.go("Village");
     player.wait(2.0);
+    let everyone = player.creatures_shown();
     player.app.world_mut().resource_mut::<Clock>().0.speed = Speed::Double;
-    let fire = player.get::<crate::WorldMap>().0.village_center();
+    let fire = player.get::<crate::WorldMap>().0.places()[0].center(&player.get::<crate::WorldMap>().0);
     let mut stories = vec![Vec::new(); Quality::MOST_CREATURES];
     for _ in 0..200 {
         player.frames(3, 0.1);
-        for (story, (place, motion, _)) in stories.iter_mut().zip(player.creatures()) {
+        for (story, (place, motion, shown)) in stories.iter_mut().zip(player.creatures()) {
+            if !shown {
+                continue;
+            }
             if story.last() != Some(&motion) {
                 story.push(motion);
             }
@@ -395,7 +421,7 @@ fn creatures_walk_to_the_campfire_cheer_and_go_home() {
     }
     let whole_trip = [0, 1, 2, 1, 0];
     let done = stories.iter().filter(|s| s.windows(5).any(|w| w == whole_trip)).count();
-    assert!(done > Quality::MOST_CREATURES / 2, "only {done} creatures went to the fire and home again");
+    assert!(done > everyone / 2, "only {done} creatures went to the fire and home again");
 }
 
 #[test]
@@ -412,8 +438,10 @@ fn double_speed_runs_the_world_twice_as_fast() {
 
 #[test]
 fn each_quality_level_changes_the_picture() {
-    let mut player = Player::new();
-    player.press("Village");
+    let mut valley = Valley::new(3);
+    valley.fast_forward(14 * TICKS_PER_YEAR);
+    let mut player = Player::with(valley);
+    player.go("Village");
     player.wait(2.0);
     let look = |player: &mut Player| {
         let world = player.app.world_mut();
@@ -423,18 +451,21 @@ fn each_quality_level_changes_the_picture() {
         let picture = &world.resource::<WorldImage>().0;
         (world.resource::<Assets<Image>>().get(picture).unwrap().size(), bloom, fxaa, msaa, shadows)
     };
+    let everyone = player.creatures_shown();
+    assert!(everyone > 60);
+    player.press("Menu");
     assert_eq!(look(&mut player), (UVec2::new(1024, 576), true, true, Msaa::Off, 1));
-    player.press("Medium");
+    player.press("Graphics: Medium");
     player.wait(0.1);
     assert_eq!(look(&mut player), (UVec2::new(1280, 720), true, false, Msaa::Sample4, 1));
-    player.press("High");
+    player.press("Graphics: High");
     player.wait(0.1);
     assert_eq!(look(&mut player), (UVec2::new(768, 432), false, false, Msaa::Off, 0));
     assert_eq!(player.creatures_shown(), 60);
-    player.press("Low");
+    player.press("Graphics: Low");
     player.wait(0.1);
     assert_eq!(*player.get::<Quality>(), Quality::Medium);
-    assert_eq!(player.creatures_shown(), Quality::MOST_CREATURES);
+    assert_eq!(player.creatures_shown(), everyone);
 }
 
 #[test]
@@ -451,7 +482,7 @@ fn a_hidden_window_keeps_the_last_picture_size() {
 #[test]
 fn the_speed_test_runs_to_the_end_and_reports() {
     let mut player = Player::new();
-    player.press("Speed test");
+    player.go("Speed test");
     assert_eq!(player.get::<SpeedTest>().progress().as_deref(), Some("Testing: trip 1 of 10"));
     let mut seen = Vec::new();
     for _ in 0..400 {
@@ -476,9 +507,9 @@ fn the_speed_test_runs_to_the_end_and_reports() {
 #[test]
 fn choosing_a_place_stops_the_speed_test() {
     let mut player = Player::new();
-    player.press("Speed test");
+    player.go("Speed test");
     player.wait(1.0);
-    player.press("Village");
+    player.go("Village");
     player.wait(2.0);
     assert_eq!(player.get::<SpeedTest>().progress(), None);
     assert!(player.get::<SpeedTest>().report.is_none());

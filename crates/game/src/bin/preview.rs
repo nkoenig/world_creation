@@ -152,10 +152,8 @@ fn take_pictures(
     mut commands: Commands,
     map: Res<WorldMap>,
     (picture, screen): (Res<WorldImage>, Res<Screen>),
-    mut desk: ResMut<Desk>,
-    mut valley: ResMut<Valley>,
-    chunks: Res<Chunks>,
-    mut rig: ResMut<Rig>,
+    (mut desk, mut valley): (ResMut<Desk>, ResMut<Valley>),
+    (chunks, mut rig): (Res<Chunks>, ResMut<Rig>),
     mut work: ResMut<Work>,
     mut exit: MessageWriter<AppExit>,
 ) {

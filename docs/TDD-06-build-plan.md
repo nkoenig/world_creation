@@ -50,6 +50,8 @@ Tasks are ordered so that each milestone can be played. Claude writes all of the
 
 M1 uses one region and up to 4 villages. **Gate:** is it fun? Do testers still choose to play after 20 minutes, on two separate days? If not, change the rules here, while it is cheap.
 
+**State:** all 8 tasks are built. The gate is open: it needs playtests (section 5). Sound was not on this list, so M1 is silent.
+
 ### M2: Living planet
 
 | # | Task | Design |

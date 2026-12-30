@@ -34,6 +34,24 @@ Layouts respect camera cutouts and gesture bars. Bevy has [no built-in support f
 
 The interface uses Bevy's own UI. Typing a species name needs Android's keyboard, which is a known weak spot, so test it early in M2. The fallback is a name picker made of syllables.
 
+### What M1 has
+
+The first playable version is simpler, to find out whether the game is fun before it is finished.
+
+| Part | In M1 |
+|---|---|
+| Belief | A bar with a number. Tap it for the reason, the income and the year |
+| Time | Pause, 1x or 2x, and a menu |
+| Wishes | A bubble for each, with the time left as a bar, and a gold star over the village |
+| Power bar | Only the powers of the current level, with their cost, and a button to go closer or farther |
+| Power card | Good and bad side by side in words. A ring of lights shows where it will land, and the world can be moved under it |
+| Village card | Grit, mood and food as bars, what they are doing and the two main reasons |
+| Region level | The name of each village with "Soft", "Tough", "Very tough" or "Spoiled" |
+| News | Short messages at the top, at most 3 at a time |
+| Menu | Camera shortcuts, graphics quality, speed test, new world |
+
+Buttons use words. Icons, hints, tablet layout, text sizes and sound come later. Each part of the screen is a description that the game compares with the last one, so it is built again only when something in it changes (`crates/game/src/hud`).
+
 ## 2. Screens
 
 | Screen | Contents |
@@ -90,7 +108,7 @@ The first two wishes in a new world are guided. The start location is chosen so 
 
 - Formats: Ogg Vorbis for music and places, WAV for short effects. The budget is 80 MB.
 - At most 24 sounds at once, with warnings always heard.
-- Audio stops at once when the app is paused, and respects Android audio focus. Developers report trouble with Bevy's built-in audio on Android, so test it in M1. If it fails, swap in another Rust audio library behind the same interface.
+- Audio stops at once when the app is paused, and respects Android audio focus. Developers report trouble with Bevy's built-in audio on Android, so test it at the start of M2. M1 is silent. If it fails, swap in another Rust audio library behind the same interface.
 
 ## 6. Requirements covered
 

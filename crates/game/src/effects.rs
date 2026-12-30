@@ -189,7 +189,7 @@ fn floods(map: Res<WorldMap>, valley: Res<Valley>, mut water: Query<(&Flood, &mu
     for (which, mut t, mut visibility) in &mut water {
         let depth = places.get(which.0 as usize).and_then(|p| {
             let depth = world.state().land.flood[p.tile as usize];
-            (depth > 3.0).then(|| (p, depth))
+            (depth > 3.0).then_some((p, depth))
         });
         visibility.set_if_neq(if depth.is_some() { Visibility::Inherited } else { Visibility::Hidden });
         if let Some((place, depth)) = depth {

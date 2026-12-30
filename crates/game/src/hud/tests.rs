@@ -98,7 +98,7 @@ fn a_card_says_why_a_power_can_not_be_used() {
 
     let mut player = at(Level::Village);
     player.press("Lightning");
-    let site = player.get::<crate::WorldMap>().0.terrain.site.clone();
+    let site = player.get::<crate::WorldMap>().0.terrain.site;
     player.rig().view.focus = site.direction(150.0, 0.0);
     player.wait(0.1);
     assert!(player.sees("Move a village to the middle of the screen"));

@@ -18,9 +18,10 @@ env:
 jobs:
   checks:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -30,30 +31,62 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev libxkbcommon-x11-0 mesa-vulkan-drivers
       - run: cargo fmt --all --check
       - name: The simulation must not depend on Bevy
-        run: "! cargo tree -p sim --edges normal | grep -i bevy"
+        run: scripts/check-sim.sh
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
       - name: Render preview pictures
         run: cargo run --locked --bin preview
         env:
           PREVIEW_SMALL: 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: preview-pictures
           path: preview/*.png
           if-no-files-found: error
 
+  # Runs every test, and fails if they reach less than 90% of the code.
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/cargo-llvm-cov
+            target
+          key: tests-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'Cargo.toml') }}
+      - name: Install system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev libxkbcommon-x11-0
+      - name: Install the coverage tool
+        run: |
+          rustup component add llvm-tools-preview
+          command -v cargo-llvm-cov || cargo install cargo-llvm-cov --locked --version 0.9.4
+      - name: Tests and 90% coverage
+        run: scripts/coverage.sh
+      # Saved even when a test fails, so the next try does not rebuild everything.
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/cargo-llvm-cov
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
   android:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     env:
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         id: cache
         with:
           path: |
@@ -68,7 +101,7 @@ jobs:
       - name: Build the game library
         run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -t arm64-v8a -P 31 -o android/app/src/main/jniLibs build --release --locked -p world_creation --lib
       # Saved here, so a problem in a later step does not cost another full build.
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           path: |
@@ -91,7 +124,7 @@ jobs:
           readelf -lW android/app/src/main/jniLibs/arm64-v8a/libworld_creation.so | awk '/LOAD/ && $NF != "0x4000" && $NF != "0x10000" { bad = 1 } END { exit bad }'
           mv "$apk" world-creation.apk
           ls -lh world-creation.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: world-creation-apk
           path: world-creation.apk
@@ -100,8 +133,11 @@ jobs:
   # Puts the newest test build at one fixed address, so a phone can download the app directly:
   # https://github.com/nkoenig/world_creation/releases/download/test-build/world-creation.apk
   publish:
-    needs: android
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: [checks, tests, android]
+    # Dependabot updates are not something to try on a phone, so they do not replace the test build.
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -110,7 +146,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: world-creation-apk
       - name: Publish the test build

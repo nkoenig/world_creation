@@ -16,6 +16,8 @@ pub mod quality;
 pub mod saving;
 pub mod sky;
 pub mod speed_test;
+#[cfg(test)]
+mod tests;
 pub mod valley;
 pub mod village;
 

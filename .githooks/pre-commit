@@ -1,0 +1,23 @@
+#!/bin/sh
+# Quick checks before every commit. Turn them on once per clone with scripts/setup.sh.
+# The full checks, with tests and coverage, run on GitHub for every pull request.
+set -e
+cd "$(git rev-parse --show-toplevel)"
+
+fail() {
+    echo "pre-commit: $1" >&2
+    exit 1
+}
+
+# A release key must never reach this public repository. The test key is public on purpose.
+keys=$(git diff --cached --name-only --diff-filter=d | grep -E '\.(keystore|jks|p12|pem)$' | grep -vx 'android/test.keystore' || true)
+[ -z "$keys" ] || fail "this looks like a signing key and must not be committed: $keys"
+
+git diff --cached --check || fail "fix the spaces or merge markers listed above"
+
+# Commits that touch no code finish here.
+git diff --cached --name-only | grep -qE '\.(rs|wesl)$|Cargo\.(toml|lock)$|^(rust-toolchain|rustfmt)\.toml$|^\.cargo/' || exit 0
+
+cargo fmt --all --check || fail "run: cargo fmt --all"
+scripts/check-sim.sh
+cargo clippy --workspace --all-targets --locked -- -D warnings || fail "fix the clippy warnings above"

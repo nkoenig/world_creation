@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      rust:
+        patterns: ["*"]
+    ignore:
+      # Bevy is upgraded by hand, only between milestones. glam must stay on the version Bevy uses.
+      - dependency-name: bevy
+      - dependency-name: glam
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    groups:
+      android:
+        patterns: ["*"]
+    ignore:
+      # Must match the version that Bevy's android-activity crate supports.
+      - dependency-name: androidx.games:games-activity

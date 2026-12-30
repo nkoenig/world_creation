@@ -2,22 +2,29 @@
 //!
 //! `cargo run --bin preview -- space region village` writes `preview/<name>.png`.
 //! Names that start with "play" also show the interface, at the size of a phone.
+//! With `--check`, each picture must match the approved one in `crates/game/pictures`.
+//! With `--approve`, the new pictures become the approved ones. Look at them first.
 
 use bevy::{
     app::ScheduleRunnerPlugin,
+    asset::RenderAssetUsages,
     camera::{ImageRenderTarget, RenderTarget},
+    image::{CompressedImageFormats, ImageSampler, ImageType},
     prelude::*,
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
     render::view::screenshot::{Screenshot, save_to_disk},
+    time::TimeUpdateStrategy,
     window::ExitCondition,
     winit::WinitPlugin,
 };
 use std::time::Duration;
 use world_creation::{
-    Clock, GamePlugin, WorldMap,
+    GamePlugin, WorldMap,
     camera::{Rig, View},
     creature_kit::{Body, Species},
     hud::{Card, Desk, HudPlugin},
     meshes::facing,
+    picture_check::{ALLOWED, Small},
     planet::{Chunks, matte},
     quality::{Quality, ScreenSize, WorldImage, blank},
     render_plugin,
@@ -38,8 +45,9 @@ const SHOTS: [&str; 15] = [
     "play-card",
     "play-wish",
     "play-whisper",
-    "play-rain",
     "play-menu",
+    // Rain stays until the end, so it comes last.
+    "play-rain",
 ];
 
 /// The whole screen, with the interface.
@@ -48,16 +56,41 @@ struct Screen(ImageRenderTarget);
 /// Middle of the row of placeholder creatures, on the meadow across the river.
 const LINE_UP: (f32, f32) = (24.0, -1.0);
 
+const APPROVED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/pictures");
+/// The world runs for this many frames, seen from the village, and then stands still. This way every run
+/// draws the same moment, whichever pictures it makes.
+const FRAMES_OF_LIFE: u32 = 12;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Draw,
+    Check,
+    Approve,
+}
+
 #[derive(Resource)]
 struct Work {
+    mode: Mode,
+    /// Frames since the start.
+    age: u32,
+    changed: Vec<String>,
     left: Vec<String>,
     settled: u32,
     frames: u32,
     saving: Option<String>,
 }
 
-fn main() {
-    let mut left: Vec<String> = std::env::args().skip(1).collect();
+fn main() -> AppExit {
+    let (options, mut left): (Vec<String>, Vec<String>) = std::env::args().skip(1).partition(|a| a.starts_with("--"));
+    let mode = match options.first().map(String::as_str) {
+        None => Mode::Draw,
+        Some("--check") => Mode::Check,
+        Some("--approve") => Mode::Approve,
+        Some(other) => {
+            eprintln!("unknown option '{other}', choose --check or --approve");
+            std::process::exit(2);
+        }
+    };
     if left.is_empty() {
         left = SHOTS.map(String::from).to_vec();
     }
@@ -80,11 +113,12 @@ fn main() {
         .insert_resource(Quality::Medium)
         .insert_resource(valley())
         .add_plugins((GamePlugin, HudPlugin))
-        .insert_resource(Work { left, settled: 0, frames: 0, saving: None })
+        .insert_resource(Work { mode, age: 0, changed: vec![], left, settled: 0, frames: 0, saving: None })
         .add_systems(Startup, (size_picture, line_up))
         .add_systems(First, catch_interface.run_if(resource_exists::<Screen>))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(100)))
         .add_systems(Last, take_pictures)
-        .run();
+        .run()
 }
 
 /// A valley with some history, so that there is something to see.
@@ -99,13 +133,12 @@ fn size_picture(
     picture: Res<WorldImage>,
     mut images: ResMut<Assets<Image>>,
     mut screen: ResMut<ScreenSize>,
-    mut clock: ResMut<Clock>,
+    work: Res<Work>,
 ) {
-    let small = std::env::var_os("PREVIEW_SMALL").is_some();
+    let small = work.mode != Mode::Draw || std::env::var_os("PREVIEW_SMALL").is_some();
     let size = if small { UVec2::new(960, 432) } else { UVec2::new(1920, 864) };
     images.insert(&picture.0, blank(size)).expect("the picture exists");
     screen.0 = Vec2::new(960.0, 432.0);
-    clock.0.speed = sim::Speed::Paused;
     let handle = images.add(blank(size));
     commands.insert_resource(Screen(ImageRenderTarget { handle, scale_factor: size.x as f32 / 960.0 }));
 }
@@ -148,6 +181,37 @@ fn view(name: &str, map: &WorldMap) -> View {
     }
 }
 
+fn read(path: &str) -> Option<Image> {
+    let bytes = std::fs::read(path).ok()?;
+    let kind = ImageType::Extension("png");
+    Image::from_buffer(&bytes, kind, CompressedImageFormats::NONE, true, ImageSampler::Default, RenderAssetUsages::MAIN_WORLD).ok()
+}
+
+/// Checks or approves one finished picture. Returns false if it does not match the approved one.
+fn judge(mode: Mode, name: &str, picture: &Image) -> bool {
+    let pixels = |image: &Image| image.data.clone().expect("pictures have pixels");
+    let new = Small::shrink(&pixels(picture), picture.width() as usize);
+    let approved = format!("{APPROVED}/{name}.png");
+    if mode == Mode::Approve {
+        let size = Extent3d { width: new.width as u32, height: new.height as u32, depth_or_array_layers: 1 };
+        let usage = RenderAssetUsages::MAIN_WORLD;
+        let image = Image::new(size, TextureDimension::D2, new.pixels, TextureFormat::Rgba8UnormSrgb, usage);
+        std::fs::create_dir_all(APPROVED).expect("can create the folder of approved pictures");
+        image.try_into_dynamic().expect("a plain picture").save(&approved).expect("can write the approved picture");
+        println!("{name}: approved");
+        return true;
+    }
+    let Some(old) = read(&approved) else {
+        println!("{name}: no approved picture yet");
+        return false;
+    };
+    let old = Small { width: old.width() as usize, height: old.height() as usize, pixels: pixels(&old) };
+    let difference = new.difference(&old);
+    println!("{name}: {:.2}% changed, {:.0}% allowed", difference * 100.0, ALLOWED * 100.0);
+    difference <= ALLOWED
+}
+
+#[allow(clippy::too_many_arguments)]
 fn take_pictures(
     mut commands: Commands,
     map: Res<WorldMap>,
@@ -155,19 +219,37 @@ fn take_pictures(
     (mut desk, mut valley): (ResMut<Desk>, ResMut<Valley>),
     (chunks, mut rig): (Res<Chunks>, ResMut<Rig>),
     mut work: ResMut<Work>,
+    mut time: ResMut<TimeUpdateStrategy>,
     mut exit: MessageWriter<AppExit>,
 ) {
-    if let Some(path) = &work.saving {
-        if std::fs::metadata(path).is_ok_and(|m| m.len() > 0) {
+    work.age += 1;
+    if work.age < FRAMES_OF_LIFE {
+        rig.view = View::village(&map.0.terrain.site);
+        return;
+    }
+    *time = TimeUpdateStrategy::ManualDuration(Duration::ZERO);
+    if let Some(path) = work.saving.clone() {
+        // The file can exist before it is complete. Then it does not load yet.
+        if let Some(finished) = read(&path) {
             work.saving = None;
-            work.left.pop();
+            let name = work.left.pop().expect("a picture was being saved");
+            if work.mode != Mode::Draw && !judge(work.mode, &name, &finished) {
+                work.changed.push(name);
+            }
             work.settled = 0;
             work.frames = 0;
         }
         return;
     }
     let Some(name) = work.left.last().cloned() else {
-        exit.write(AppExit::Success);
+        if work.changed.is_empty() {
+            exit.write(AppExit::Success);
+        } else {
+            let names = work.changed.join(" ");
+            eprintln!("These pictures no longer match the approved ones: {names}");
+            eprintln!("Look at them in the preview folder. If the change is wanted, run: cargo run --bin preview -- --approve {names}");
+            exit.write(AppExit::error());
+        }
         return;
     };
     let goal = view(&name, &map);

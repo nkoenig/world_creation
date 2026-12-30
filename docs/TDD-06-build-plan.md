@@ -111,7 +111,7 @@ M1 uses one region and up to 4 villages. **Gate:** is it fun? Do testers still c
 |---|---|---|
 | Unit | Rules, formulas, tile neighbors, save upgrades | Every pull request |
 | Data | The `data` crate loads and checks all JSON | Every pull request |
-| Pictures | `preview` renders fixed scenes and compares them with approved images | Every pull request that changes graphics |
+| Pictures | `preview --check` draws 7 fixed scenes and compares them with the approved ones in `crates/game/pictures`. It fails when more than 1% of a picture changed | Every pull request |
 | World | 10 worlds for 500 years, checking that nothing breaks | Every pull request |
 | Balance | 100 worlds for each automated player | Nightly, or before a milestone |
 | Device | Frame time, memory, start time, zoom | Each milestone, on both devices |

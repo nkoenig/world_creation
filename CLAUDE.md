@@ -10,3 +10,4 @@
 - Test game features by playing them: `crates/game/src/tests.rs` runs the real game without a window and can tap, drag, wait and read the screen.
 - Before a pull request: `scripts/coverage.sh`. The commit checks cover the rest.
 - When a change is visible, run `cargo run --bin preview` and look at the pictures.
+- `cargo run --bin preview -- --check` fails when a picture no longer matches the approved one. If the change is wanted, look at the new pictures, then run it with `--approve` and commit `crates/game/pictures`.

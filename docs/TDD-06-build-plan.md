@@ -117,6 +117,8 @@ M1 uses one region and up to 4 villages. **Gate:** is it fun? Do testers still c
 
 Unit and world tests run with `cargo test`. None of them need graphics, except the picture tests.
 
+**Coverage:** tests must reach at least 90% of the lines of code, in `sim` and `game` together. GitHub fails a pull request below that. Test files and the two small start programs in `src/bin` are not counted. Code that runs only on Android is not part of this number, so it still needs a check on a real phone.
+
 **Save safety test:** force-stop the app at random moments 50 times. Each time, the world must load and be no more than 60 seconds old.
 
 ## 4. Balance runner

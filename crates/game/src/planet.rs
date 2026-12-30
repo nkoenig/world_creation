@@ -455,4 +455,24 @@ mod tests {
             assert!(total < 20_000, "level {}: {total}", id.level);
         }
     }
+
+    #[test]
+    fn a_long_journey_does_not_fill_the_memory() {
+        let mut player = crate::tests::Player::new();
+        let mut seen = std::collections::HashSet::new();
+        for k in 0..4 {
+            let place = sim::Site::new(Vec3::new((k as f32 * 1.5).cos(), 0.3, (k as f32 * 1.5).sin()).normalize());
+            player.rig().view = crate::camera::View::village(&place);
+            player.settle();
+            seen.extend(player.get::<Chunks>().loaded.keys().copied());
+        }
+        // Chunks can be dropped once they have been out of view for 30 frames.
+        player.wait(1.5);
+        let chunks = player.get::<Chunks>();
+        // One view can need more than the limit. Those chunks must stay, or the ground would have holes.
+        let in_view = chunks.loaded.values().filter(|l| l.last_used + 30 >= chunks.frame).count();
+        assert!(seen.len() > KEPT_CHUNKS.max(in_view) + 100, "the journey was too short to test anything: {}", seen.len());
+        assert!(chunks.loaded.len() <= KEPT_CHUNKS.max(in_view), "{} chunks kept, {in_view} in view", chunks.loaded.len());
+        assert!((0..20).all(|face| chunks.loaded.contains_key(&ChunkId::root(face))), "the planet never has holes");
+    }
 }

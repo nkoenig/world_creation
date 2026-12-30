@@ -7,3 +7,4 @@
 - This repository is public. Do not write personal details about the design team in it.
 - Before a pull request: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
 - When a change is visible, run `cargo run --bin preview` and look at the pictures.
+- `cargo run --bin preview -- --check` fails when a picture no longer matches the approved one. If the change is wanted, look at the new pictures, then run it with `--approve` and commit `crates/game/pictures`.

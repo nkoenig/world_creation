@@ -96,3 +96,29 @@ jobs:
           name: world-creation-apk
           path: world-creation.apk
           if-no-files-found: error
+
+  # Puts the newest test build at one fixed address, so a phone can download the app directly:
+  # https://github.com/nkoenig/world_creation/releases/download/test-build/world-creation.apk
+  publish:
+    needs: android
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: world-creation-apk
+      - name: Publish the test build
+        run: |
+          notes="Build ${{ github.run_number }} from commit $COMMIT. For testing only. Each new build replaces the last one."
+          if gh release view test-build > /dev/null 2>&1; then
+            gh release edit test-build --notes "$notes"
+          else
+            gh release create test-build --prerelease --target "$COMMIT" --title "Test build" --notes "$notes"
+          fi
+          gh release upload test-build world-creation.apk --clobber

@@ -1,12 +1,13 @@
 //! Colors of the world.
 
-use crate::Map;
+use crate::{Map, Place};
 use bevy::prelude::*;
 use sim::{
     noise::{fbm, noise, smoothstep},
     terrain::RADIUS,
     village::{REACH, in_field},
 };
+use std::sync::Arc;
 
 /// Linear RGB.
 pub type Rgb = [f32; 3];
@@ -25,7 +26,7 @@ pub fn dim(a: Rgb, k: f32) -> Rgb {
 }
 
 /// Ground color from place, height and slope. Slope is 0 when flat and 1 when vertical.
-pub fn ground(map: &Map, d: Vec3, height: f32, slope: f32) -> Rgb {
+pub fn ground(map: &Map, places: &[Arc<Place>], d: Vec3, height: f32, slope: f32) -> Rgb {
     let sand_dry = hex(0xf0dca0);
     if height < 0.0 {
         return mix(hex(0xd9c48a), hex(0x2a6f86), smoothstep(0.0, 12.0, -height));
@@ -46,22 +47,22 @@ pub fn ground(map: &Map, d: Vec3, height: f32, slope: f32) -> Rgb {
     let snow = smoothstep(36.0, 44.0, height + 6.0 * (speckle - 0.5)) * (1.0 - smoothstep(0.45, 0.7, slope));
     c = mix(c, hex(0xf8fbff), snow);
     c = mix(sand_dry, c, smoothstep(0.5, 1.5, height + 0.4 * speckle));
-    village_ground(map, d, height, c)
+    places.iter().fold(c, |c, place| village_ground(place, d, height, c))
 }
 
 /// Paths, fields and soft shade under houses.
-fn village_ground(map: &Map, d: Vec3, height: f32, wild: Rgb) -> Rgb {
-    let Some(p) = map.terrain.site.local(d) else { return wild };
-    if height < 0.4 || p.0.hypot(p.1) > REACH {
+fn village_ground(place: &Place, d: Vec3, height: f32, wild: Rgb) -> Rgb {
+    let Some(p) = place.plan.site.local(d) else { return wild };
+    if height < 0.4 || p.0.hypot(p.1) > REACH + 8.0 {
         return wild;
     }
-    let dirt = 1.0 - smoothstep(0.35, 0.95, map.village.path_distance(p));
+    let dirt = 1.0 - smoothstep(0.35, 0.95, place.layout.path_distance(p));
     let dust = mix(hex(0xe3c48c), hex(0xd2ab74), 0.5 + 0.5 * noise(d * RADIUS * 0.9));
     let mut c = mix(wild, dust, dirt * 0.9);
-    if in_field(p, 0.0) {
+    if place.layout.first && in_field(p, 0.0) {
         c = if p.0.rem_euclid(1.6) < 0.8 { hex(0x8a5a3c) } else { hex(0x9e6a46) };
     }
-    dim(c, 0.55 + 0.45 * smoothstep(0.9, 2.1, map.village.hut_distance(p)))
+    dim(c, 0.55 + 0.45 * smoothstep(0.9, 2.1, place.layout.hut_distance(p)))
 }
 
 pub fn sea(height: f32) -> Rgb {

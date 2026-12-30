@@ -1,12 +1,14 @@
 //! Renders still pictures of the real game without a window, for reviews and automatic checks.
 //!
 //! `cargo run --bin preview -- space region village` writes `preview/<name>.png`.
+//! Names that start with "play" also show the interface, at the size of a phone.
 //! With `--check`, each picture must match the approved one in `crates/game/pictures`.
 //! With `--approve`, the new pictures become the approved ones. Look at them first.
 
 use bevy::{
     app::ScheduleRunnerPlugin,
     asset::RenderAssetUsages,
+    camera::{ImageRenderTarget, RenderTarget},
     image::{CompressedImageFormats, ImageSampler, ImageType},
     prelude::*,
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
@@ -20,14 +22,38 @@ use world_creation::{
     GamePlugin, WorldMap,
     camera::{Rig, View},
     creature_kit::{Body, Species},
+    hud::{Card, Desk, HudPlugin},
     meshes::facing,
     picture_check::{ALLOWED, Small},
     planet::{Chunks, matte},
-    quality::{Quality, WorldImage, blank},
+    quality::{Quality, ScreenSize, WorldImage, blank},
     render_plugin,
+    valley::Valley,
 };
 
-const SHOTS: [&str; 7] = ["space", "coast", "region", "low", "village", "street", "creatures"];
+const SHOTS: [&str; 16] = [
+    "space",
+    "coast",
+    "region",
+    "low",
+    "village",
+    "street",
+    "creatures",
+    "play-space",
+    "play-region",
+    "play-village",
+    "play-card",
+    "play-wish",
+    "play-whisper",
+    "play-menu",
+    "play-welcome",
+    // Rain stays until the end, so it comes last.
+    "play-rain",
+];
+
+/// The whole screen, with the interface.
+#[derive(Resource)]
+struct Screen(ImageRenderTarget);
 /// Middle of the row of placeholder creatures, on the meadow across the river.
 const LINE_UP: (f32, f32) = (24.0, -1.0);
 
@@ -86,29 +112,58 @@ fn main() -> AppExit {
         )
         .add_plugins(ScheduleRunnerPlugin::run_loop(Duration::from_millis(1)))
         .insert_resource(Quality::Medium)
-        .add_plugins(GamePlugin)
+        .insert_resource(valley())
+        .add_plugins((GamePlugin, HudPlugin))
         .insert_resource(Work { mode, age: 0, changed: vec![], left, settled: 0, frames: 0, saving: None })
         .add_systems(Startup, (size_picture, line_up))
+        .add_systems(First, catch_interface.run_if(resource_exists::<Screen>))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(100)))
         .add_systems(Last, take_pictures)
         .run()
 }
 
-fn size_picture(picture: Res<WorldImage>, work: Res<Work>, mut images: ResMut<Assets<Image>>) {
+/// A valley with some history, so that there is something to see.
+fn valley() -> Valley {
+    let mut valley = Valley::new(3);
+    valley.fast_forward(14 * 120);
+    valley
+}
+
+fn size_picture(
+    mut commands: Commands,
+    picture: Res<WorldImage>,
+    mut images: ResMut<Assets<Image>>,
+    mut screen: ResMut<ScreenSize>,
+    work: Res<Work>,
+) {
     let small = work.mode != Mode::Draw || std::env::var_os("PREVIEW_SMALL").is_some();
     let size = if small { UVec2::new(960, 432) } else { UVec2::new(1920, 864) };
     images.insert(&picture.0, blank(size)).expect("the picture exists");
+    screen.0 = Vec2::new(960.0, 432.0);
+    let handle = images.add(blank(size));
+    commands.insert_resource(Screen(ImageRenderTarget { handle, scale_factor: size.x as f32 / 960.0 }));
+}
+
+/// The interface is drawn onto a picture too, because there is no window.
+fn catch_interface(mut commands: Commands, screen: Res<Screen>, cameras: Query<Entity, Added<Camera2d>>) {
+    for camera in &cameras {
+        commands.entity(camera).insert((IsDefaultUiCamera, RenderTarget::Image(screen.0.clone())));
+    }
 }
 
 /// One of each placeholder. The meadow is out of sight in the other pictures that show creatures.
 fn line_up(mut commands: Commands, map: Res<WorldMap>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
     let material = materials.add(matte());
+    let stand = |x: f32, y: f32| {
+        let up = map.0.terrain.site.direction(x, y);
+        (up * (sim::RADIUS + map.0.terrain.height(up)), up)
+    };
     for (k, species) in Species::PLACEHOLDERS.iter().enumerate() {
         let x = LINE_UP.0 + (k as f32 - 2.5) * 1.25;
-        let (position, up) = map.0.stand((x, LINE_UP.1));
+        let (position, up) = stand(x, LINE_UP.1);
         // Long bodies turn sideways, to show the whole shape.
         let side = if species.body == Body::FourLegs { 9.0 } else { 1.5 };
-        let (toward, _) = map.0.stand((LINE_UP.0 + side, LINE_UP.1 - 6.0));
+        let (toward, _) = stand(LINE_UP.0 + side, LINE_UP.1 - 6.0);
         let place = facing(position, up, toward, 1.0);
         commands.spawn((Mesh3d(meshes.add(species.shape(true).into_mesh())), MeshMaterial3d(material.clone()), place));
     }
@@ -117,11 +172,11 @@ fn line_up(mut commands: Commands, map: Res<WorldMap>, mut meshes: ResMut<Assets
 fn view(name: &str, map: &WorldMap) -> View {
     let site = &map.0.terrain.site;
     match name {
-        "space" => View::space(site),
+        "space" | "play-space" => View::space(site),
         "coast" => View { distance: 900.0, ..View::region(site) },
-        "region" => View::region(site),
+        "region" | "play-region" | "play-rain" | "play-menu" | "play-welcome" => View::region(site),
         "low" => View { distance: 85.0, ..View::village(site) },
-        "village" => View::village(site),
+        "village" | "play-village" | "play-card" | "play-wish" | "play-whisper" => View::village(site),
         "creatures" => View { focus: site.direction(LINE_UP.0, LINE_UP.1 + 1.0), distance: 5.6, ..View::village(site) },
         _ => View { focus: site.direction(-2.0, 0.5), distance: 10.0, ..View::village(site) },
     }
@@ -161,9 +216,9 @@ fn judge(mode: Mode, name: &str, picture: &Image) -> bool {
 fn take_pictures(
     mut commands: Commands,
     map: Res<WorldMap>,
-    picture: Res<WorldImage>,
-    chunks: Res<Chunks>,
-    mut rig: ResMut<Rig>,
+    (picture, screen): (Res<WorldImage>, Res<Screen>),
+    (mut desk, mut valley): (ResMut<Desk>, ResMut<Valley>),
+    (chunks, mut rig): (Res<Chunks>, ResMut<Rig>),
     mut work: ResMut<Work>,
     mut time: ResMut<TimeUpdateStrategy>,
     mut exit: MessageWriter<AppExit>,
@@ -200,6 +255,22 @@ fn take_pictures(
     };
     let goal = view(&name, &map);
     rig.view = goal;
+    if work.frames == 0 {
+        let state = valley.world().state();
+        desk.card = match name.as_str() {
+            "play-card" => Card::Village(state.villages[0].id),
+            "play-wish" => state.wishes.first().map_or(Card::None, |w| Card::Wish(w.id)),
+            "play-whisper" => Card::Power("whisper".into()),
+            "play-rain" => {
+                let tile = state.villages[0].tile;
+                valley.order(sim::Command::CastPower { power: "rain".into(), tile, idea: None });
+                Card::Power("dry_spell".into())
+            }
+            "play-menu" => Card::Menu,
+            "play-welcome" => Card::Welcome,
+            _ => Card::None,
+        };
+    }
     work.frames += 1;
     work.settled = if chunks.missing == 0 { work.settled + 1 } else { 0 };
     if work.frames > 3 && work.settled > 4 {
@@ -207,7 +278,9 @@ fn take_pictures(
         let path = format!("preview/{name}.png");
         // A picture from an earlier run would look like a finished one.
         let _ = std::fs::remove_file(&path);
-        commands.spawn(Screenshot::image(picture.0.clone())).observe(save_to_disk(path.clone()));
+        let world = RenderTarget::Image(picture.0.clone().into());
+        let target = if name.starts_with("play") { RenderTarget::Image(screen.0.clone()) } else { world };
+        commands.spawn(Screenshot(target)).observe(save_to_disk(path.clone()));
         work.saving = Some(path);
     }
 }

@@ -115,6 +115,24 @@ impl TileGrid {
         self.neighbors[tile as usize].iter().copied().filter(|&t| t != NO_TILE)
     }
 
+    /// All tiles up to `steps` away, nearest first.
+    pub fn within(&self, center: u32, steps: u32) -> Vec<u32> {
+        let mut found = vec![center];
+        let mut ring_start = 0;
+        for _ in 0..steps {
+            let ring_end = found.len();
+            for k in ring_start..ring_end {
+                for tile in self.neighbors(found[k]) {
+                    if !found.contains(&tile) {
+                        found.push(tile);
+                    }
+                }
+            }
+            ring_start = ring_end;
+        }
+        found
+    }
+
     /// Finds the closest tile by walking downhill from `start`.
     pub fn nearest(&self, direction: Vec3, start: u32) -> u32 {
         let mut best = start;

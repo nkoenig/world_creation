@@ -19,6 +19,8 @@ path = "src/bin/preview.rs"
 
 [dependencies]
 sim.workspace = true
+data.workspace = true
+save.workspace = true
 bevy = { workspace = true, features = [
   "std", "async_executor", "bevy_log", "bevy_asset", "bevy_winit",
   "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_post_process", "bevy_anti_alias",

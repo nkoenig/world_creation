@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sim", "crates/game"]
+members = ["crates/sim", "crates/data", "crates/save", "crates/runner", "crates/game"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,6 +10,10 @@ publish = false
 
 [workspace.dependencies]
 sim = { path = "crates/sim" }
+data = { path = "crates/data" }
+save = { path = "crates/save" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 glam = "0.33"
 # Pinned on purpose. Upgrade only between milestones.
 bevy = { version = "=0.20.1", default-features = false }
@@ -17,6 +21,10 @@ bevy = { version = "=0.20.1", default-features = false }
 [profile.dev]
 opt-level = 1
 debug = "line-tables-only"
+
+# Tests play thousands of world years.
+[profile.dev.package.sim]
+opt-level = 3
 
 [profile.dev.package."*"]
 opt-level = 3

@@ -61,6 +61,12 @@ Each tick runs in a fixed order so results can be repeated:
 8. Every 4 years per species: evolution check
 9. Codex and events
 
+### One valley (M1)
+
+M1 plays in one valley: the tiles within 6 steps of the first village. Tile fields already cover the whole planet, so M2 can open the rest without changing the save.
+
+**Weather.** Each season the valley gets wetter or drier than usual, and most of that carries over to the next season, so droughts and wet years last a while. Wet low ground floods. A new world always has a dry spell in years 4 and 5, so the first wishes have a real cause early on.
+
 ## 4. Villages
 
 ```rust
@@ -85,8 +91,10 @@ pub struct Village {
 ```
 capacity   = sum of fertility over the village tile and its 6 neighbors * age_food
 population += growth * population * (1 - population / capacity)   per year
-growth     = 0.06
+growth     = 0.09
 ```
+
+After M1 balancing, a point of fertility feeds 1.6 creatures in the Stone age, not 2.0, and a new village takes 40% of its parent.
 
 | | Stone | Farming | Metal | Machine | Electric | Space |
 |---|---|---|---|---|---|---|
@@ -128,7 +136,7 @@ The square root keeps early villages important and stops late worlds from floodi
 | Electric | 7,500 | 94.9 | 800 | 8.4 |
 | Space | 13,000 | 124.9 | 1,100 | 8.8 |
 
-This meets the 7 to 9 minute goal in BEL-4. A new world with 40 creatures earns about 7 a minute, so it starts with 50 belief already in the tank.
+This meets the 7 to 9 minute goal in BEL-4. A new world with 30 creatures earns about 6 a minute, so it starts with 50 belief already in the tank.
 
 **Awe**
 
@@ -144,15 +152,19 @@ This meets the 7 to 9 minute goal in BEL-4. A new world with 40 creatures earns 
 | Region-level gift | -8 to each village affected |
 | Planet-level gift | -6 to each village that benefits |
 | Wonder | -20 across the region, -3 everywhere else |
-| Granting a wish | -3 on top of the power used |
+| Granting a wish | -6 on top of the power used |
 | Survived a disaster | +10 |
 | Survived a chaos event | +12 |
 | Solved its own wish | +6 |
 | Drift | 1 point a year toward 50 |
 
-**Gifts close together:** multiply the loss by `1 + 0.5 * (gifts in the last 10 years)`, up to 3.0 (GRT-3).
+**Gifts close together:** multiply the loss by `1 + 0.9 * (gifts in the last 10 years)`, up to 3.0 (GRT-3).
 
-**What this means in play:** drift only repairs a village that is below 50, by 10 points every 5 minutes. One region gift to the same village every 10 years, or 5 minutes, is sustainable. Three in a row spoil it: 50 falls to 42, then 30, then 14.
+**What this means in play:** drift only repairs a village that is below 50, by 10 points every 5 minutes. One region gift to the same village every 10 years, or 5 minutes, is sustainable. Three in a row spoil it: 50 falls to 42, then 27, then 4.
+
+**Hardship without help:** a village that gets through at least 9 months of thirst, hunger or flood gains 10 grit if the player did not step in. Repeats within 10 years, and repeats of the same disaster power, earn half as much each time.
+
+**When trouble passes by itself,** the wish closes without costing grit, because the player gave nothing.
 
 **States**
 
@@ -162,7 +174,7 @@ This meets the 7 to 9 minute goal in BEL-4. A new world with 40 creatures earns 
 | 26 to 45 | Soft | Reduced belief and inventing, through g(grit) |
 | Above 45 | Hardy | Full belief and inventing |
 
-A village stays spoiled until it passes 30, so it does not flicker between states. A spoiled village left alone recovers from 15 to 30 in 15 years, or 7.5 minutes. A challenge is faster (GRT-5).
+A village stays spoiled until it passes 35, so it does not flicker between states. A spoiled village left alone recovers from 15 to 35 in 20 years, or 10 minutes. A challenge is faster (GRT-5).
 
 Too much hardship has no grit penalty. It already hurts through lower wellbeing and population.
 
@@ -250,7 +262,9 @@ score = need * 0.5 + personality * 0.3 + whisper * 0.4 + random(0 to 0.2)
 | Hold a festival | High food and joy | Joy and awe rise |
 | Admire something else | Low awe, big landmark nearby | Belief from them stops |
 
-**Whisper** adds 0.4 to one action. For stubborn villages above 0.7 there is a 30% chance it adds to the opposite action.
+M1 has five of these: build, gather, found a village, move and hold a festival. The first village is home: it never moves unless the player whispers it, and it never dies out. In the first playtest it moved away while the player was watching. Spoiled villages only lounge about, and leave 35% of their harvest in the fields.
+
+**Whisper** makes the village decide at once, and adds 0.4 to one action. For stubborn villages above 0.7 there is a 30% chance it adds to the opposite action.
 
 **Reading your work (FRW-3).** After each power, a village reacts by chance based on awe and personality: thank you, ignore it, argue about it, or credit something else. Arguing lowers joy a little for a year and never costs belief directly.
 

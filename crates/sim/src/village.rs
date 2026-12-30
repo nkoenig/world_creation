@@ -1,10 +1,11 @@
-//! Where things stand in the test village. Built from the terrain, so it is the same every time.
+//! Where houses and paths stand. Built from the terrain, so it is the same every time.
 
 use crate::noise::Rng;
-use crate::terrain::{Terrain, river_x};
+use crate::terrain::{Site, Terrain, river_x};
 
 pub type Point = (f32, f32);
 
+/// The open square of the first village.
 pub const PLAZA: Point = (-2.5, 1.5);
 pub const HOUSES: usize = 30;
 /// North position of the bridge.
@@ -14,7 +15,13 @@ pub const REACH: f32 = 40.0;
 
 #[derive(Clone, Debug)]
 pub struct VillageLayout {
+    /// The map that all points of this village are on.
+    pub site: Site,
+    pub plaza: Point,
+    /// In the order they are built.
     pub huts: Vec<Point>,
+    /// The first village also has a bridge and a field.
+    pub first: bool,
 }
 
 pub fn distance(a: Point, b: Point) -> f32 {
@@ -60,13 +67,60 @@ impl VillageLayout {
                 huts.push(p);
             }
         }
-        Self { huts }
+        Self { site: terrain.site, plaza: PLAZA, huts, first: true }
+    }
+
+    /// A village anywhere else. Steep or wet places get fewer houses.
+    pub fn around(terrain: &Terrain, site: Site) -> Self {
+        let height = |p: Point| terrain.height(site.direction(p.0, p.1));
+        // The square goes on the flattest dry spot close by.
+        let plaza = (0..60)
+            .map(|k| {
+                let (angle, r) = (k as f32 * 2.399_963, 1.8 * (k as f32).sqrt());
+                (r * angle.cos(), r * angle.sin())
+            })
+            .filter(|&p| height(p) > 1.4)
+            .min_by(|&a, &b| {
+                let bumpy = |p: Point| {
+                    [(6.0, 0.0), (-6.0, 0.0), (0.0, 6.0), (0.0, -6.0)].map(|o| (height((p.0 + o.0, p.1 + o.1)) - height(p)).abs())
+                };
+                bumpy(a).iter().sum::<f32>().total_cmp(&bumpy(b).iter().sum())
+            })
+            .unwrap_or((0.0, 0.0));
+        let mut huts: Vec<Point> = Vec::new();
+        for k in 0..1400 {
+            if huts.len() >= HOUSES {
+                break;
+            }
+            let (angle, r) = (k as f32 * 2.399_963, 6.0 + 0.017 * k as f32);
+            let p = (plaza.0 + r * angle.cos(), plaza.1 + r * angle.sin());
+            let steps = (0..=8).map(|k| {
+                let t = k as f32 / 8.0;
+                height((p.0 + (plaza.0 - p.0) * t, p.1 + (plaza.1 - p.1) * t))
+            });
+            let slope = (height((p.0 + 1.0, p.1)) - height((p.0 - 1.0, p.1)))
+                .abs()
+                .max((height((p.0, p.1 + 1.0)) - height((p.0, p.1 - 1.0))).abs());
+            if slope < 1.0
+                && steps.fold(f32::MAX, f32::min) > 1.2
+                && huts.iter().all(|&h| distance(h, p) > 3.5 && distance_to_line(p, h, plaza) > 1.3 && distance_to_line(h, p, plaza) > 1.3)
+            {
+                huts.push(p);
+            }
+        }
+        Self { site, plaza, huts, first: false }
+    }
+
+    /// The same village with only its first houses built.
+    pub fn with_houses(&self, count: usize) -> Self {
+        Self { huts: self.huts[..count.min(self.huts.len())].to_vec(), ..self.clone() }
     }
 
     /// Distance to the nearest path or open square. Paths run from every door to the plaza.
     pub fn path_distance(&self, p: Point) -> f32 {
-        let spokes = self.huts.iter().map(|&h| distance_to_line(p, h, PLAZA)).fold(f32::MAX, f32::min);
-        spokes.min((distance(p, PLAZA) - 2.6).max(0.0)).min(distance_to_line(p, PLAZA, bridge_end()) - 0.3)
+        let spokes = self.huts.iter().map(|&h| distance_to_line(p, h, self.plaza)).fold(f32::MAX, f32::min);
+        let paths = spokes.min((distance(p, self.plaza) - 2.6).max(0.0));
+        if self.first { paths.min(distance_to_line(p, self.plaza, bridge_end()) - 0.3) } else { paths }
     }
 
     pub fn hut_distance(&self, p: Point) -> f32 {
@@ -75,7 +129,7 @@ impl VillageLayout {
 
     /// Room for trees and rocks.
     pub fn is_free(&self, p: Point, margin: f32) -> bool {
-        self.hut_distance(p) > 1.6 + margin && self.path_distance(p) > 0.7 + margin && !in_field(p, margin)
+        self.hut_distance(p) > 1.6 + margin && self.path_distance(p) > 0.7 + margin && !(self.first && in_field(p, margin))
     }
 }
 
@@ -91,6 +145,20 @@ pub fn bridge_end() -> Point {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_villages_find_dry_ground() {
+        let terrain = Terrain::new(0);
+        let layout = VillageLayout::around(&terrain, Site::new(terrain.site.direction(40.0, 60.0)));
+        assert!(layout.huts.len() >= 8, "{}", layout.huts.len());
+        for &h in &layout.huts {
+            assert!(terrain.height(layout.site.direction(h.0, h.1)) > 1.0);
+        }
+        let small = layout.with_houses(3);
+        assert_eq!(small.huts, layout.huts[..3]);
+        assert!(small.path_distance(small.huts[0]) < 0.1 && !small.is_free(small.huts[0], 0.0));
+        assert!(small.is_free(layout.huts[layout.huts.len() - 1], 0.0));
+    }
 
     #[test]
     fn every_seed_gets_a_full_village_on_dry_land() {

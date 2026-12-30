@@ -49,8 +49,7 @@ impl Plugin for LifecyclePlugin {
                 focused_mode: UpdateMode::Continuous,
                 unfocused_mode: UpdateMode::reactive_low_power(Duration::from_secs(1)),
             })
-            .add_systems(First, watch)
-            .add_systems(PreUpdate, run_clock);
+            .add_systems(First, watch);
     }
 }
 
@@ -87,11 +86,8 @@ fn watch(
     }
 }
 
-fn run_clock(time: Res<Time<Real>>, mut clock: ResMut<Clock>) {
-    clock.0.advance(time.delta_secs_f64());
-}
-
-fn folder() -> Option<PathBuf> {
+/// Private storage of the app. Computers have none.
+pub fn folder() -> Option<PathBuf> {
     #[cfg(target_os = "android")]
     return bevy::android::ANDROID_APP.get()?.internal_data_path();
     #[cfg(not(target_os = "android"))]

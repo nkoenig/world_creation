@@ -1,13 +1,18 @@
 //! The planet's surface, in triangular chunks that gain detail near the camera (TDD-03 section 3).
 
 use crate::{
-    Map, WorldMap,
+    Map, Place, WorldMap,
     camera::Rig,
     look,
     meshes::{Shape, standing},
     props,
+    valley::Rebuilt,
 };
-use bevy::{light::NotShadowCaster, platform::collections::HashMap, prelude::*};
+use bevy::{
+    light::NotShadowCaster,
+    platform::collections::{HashMap, HashSet},
+    prelude::*,
+};
 use sim::{
     RADIUS,
     grid::{FACES, corners},
@@ -79,6 +84,8 @@ struct ChunkMesh {
     water: Shape,
     trees: Shape,
     origin: Vec3,
+    /// The villages it was drawn with.
+    places: Arc<Vec<Arc<Place>>>,
 }
 
 fn build(map: &Map, id: ChunkId) -> ChunkMesh {
@@ -92,7 +99,7 @@ fn build(map: &Map, id: ChunkId) -> ChunkMesh {
             points.push((d, map.terrain.height(d), unit));
         }
     }
-    let mut mesh = ChunkMesh { ground: Shape::default(), water: Shape::default(), trees: Shape::default(), origin };
+    let mut mesh = ChunkMesh { ground: Shape::default(), water: Shape::default(), trees: Shape::default(), origin, places: map.places() };
     let skirt = id.edge() * 0.05;
     for i in 0..SEGMENTS {
         for j in 0..SEGMENTS - i {
@@ -106,7 +113,7 @@ fn build(map: &Map, id: ChunkId) -> ChunkMesh {
         }
     }
     if id.level >= TREE_LEVEL {
-        plant(map, id, &points, &mut mesh.trees, origin);
+        plant(map, &mesh.places, id, &points, &mut mesh.trees, origin);
     }
     mesh
 }
@@ -121,7 +128,7 @@ fn cell(map: &Map, mesh: &mut ChunkMesh, corners: [Point; 3], outer: [bool; 3], 
         let p = corners.map(|(d, h, _)| d * (RADIUS + h) - mesh.origin);
         let up = (corners[0].0 + corners[1].0 + corners[2].0).normalize();
         let normal = (p[1] - p[0]).cross(p[2] - p[0]).normalize();
-        let color = look::ground(map, up, heights.iter().sum::<f32>() / 3.0, (1.0 - normal.dot(up)) * 1.5);
+        let color = look::ground(map, &mesh.places, up, heights.iter().sum::<f32>() / 3.0, (1.0 - normal.dot(up)) * 1.5);
         mesh.ground.triangle_with_normal(p, [color; 3], normal);
         for (k, _) in outer.iter().enumerate().filter(|(_, o)| **o) {
             let (q, r) = (p[k], p[(k + 1) % 3]);
@@ -146,7 +153,7 @@ fn cell(map: &Map, mesh: &mut ChunkMesh, corners: [Point; 3], outer: [bool; 3], 
 }
 
 /// Trees stand on fixed grid points, so each one stays put at every level of detail.
-fn plant(map: &Map, id: ChunkId, points: &[Point], trees: &mut Shape, origin: Vec3) {
+fn plant(map: &Map, places: &[Arc<Place>], id: ChunkId, points: &[Point], trees: &mut Shape, origin: Vec3) {
     // About 2 units apart. Level 3 has only every second point, and makes its trees bigger.
     let spacing = FACE_UNITS >> 9;
     for &(d, _, unit) in points.iter().filter(|p| p.2[0] % spacing == 0 && p.2[1] % spacing == 0) {
@@ -163,16 +170,20 @@ fn plant(map: &Map, id: ChunkId, points: &[Point], trees: &mut Shape, origin: Ve
         if !(1.5..27.0).contains(&height) || warmth < 0.17 || chance(3) > smoothstep(0.33, 0.52, wet) {
             continue;
         }
+        let in_river = map.terrain.site.local(d).is_some_and(|p| p.0.hypot(p.1) < 150.0 && (p.0 - sim::terrain::river_x(p.1)).abs() < 6.5);
         let mut near_village = false;
-        if let Some(p) = map.terrain.site.local(d) {
-            let r = p.0.hypot(p.1);
-            near_village = r < 34.0;
-            // Keep the view of the plaza open, and keep trees out of the river.
-            if r < 150.0 && (p.0 - sim::terrain::river_x(p.1)).abs() < 6.5
-                || near_village && (!map.village.is_free(p, 1.0) || (p.1 < -4.0 && chance(4) > 0.15))
-            {
-                continue;
+        let mut in_the_way = in_river;
+        for place in places {
+            let Some(p) = place.plan.site.local(d) else { continue };
+            let (x, y) = (p.0 - place.plan.plaza.0, p.1 - place.plan.plaza.1);
+            if x.hypot(y) < 34.0 {
+                near_village = true;
+                // Keep the view of the plaza open.
+                in_the_way |= !place.layout.is_free(p, 1.0) || (y < -5.5 && chance(4) > 0.15);
             }
+        }
+        if in_the_way {
+            continue;
         }
         let kind = if height > 14.0 || warmth < 0.36 || chance(5) < 0.1 {
             props::Tree::Pine
@@ -237,6 +248,8 @@ struct Loaded {
 pub struct Chunks {
     loaded: HashMap<ChunkId, Loaded>,
     building: HashMap<ChunkId, u32>,
+    /// Loaded or on their way, but drawn before a village changed.
+    stale: HashSet<ChunkId>,
     frame: u32,
     pub visible: usize,
     pub triangles: usize,
@@ -256,7 +269,7 @@ impl Plugin for PlanetPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Chunks>()
             .add_systems(Startup, setup)
-            .add_systems(Update, (receive, choose).chain().after(crate::camera::CameraSet));
+            .add_systems(Update, (age, receive, choose).chain().after(crate::camera::CameraSet));
     }
 }
 
@@ -308,8 +321,18 @@ fn spawn(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &Surface
     Loaded { entity, last_used: 0, triangles }
 }
 
+/// Marks the ground around a changed village, to be drawn again.
+fn age(mut chunks: ResMut<Chunks>, mut rebuilt: MessageReader<Rebuilt>) {
+    let chunks = &mut *chunks;
+    for change in rebuilt.read() {
+        let near = |id: &&ChunkId| id.level > 1 && id.center().distance(change.center / RADIUS) * RADIUS < id.edge() * 0.6 + 50.0;
+        chunks.stale.extend(chunks.loaded.keys().chain(chunks.building.keys()).filter(near).copied());
+    }
+}
+
 fn receive(
     mut commands: Commands,
+    map: Res<WorldMap>,
     builders: Res<Builders>,
     materials: Res<SurfaceMaterials>,
     mut chunks: ResMut<Chunks>,
@@ -318,7 +341,16 @@ fn receive(
     let results = builders.results.lock().unwrap();
     for (id, mesh) in results.try_iter().take(UPLOADS_PER_FRAME) {
         chunks.building.remove(&id);
-        if !chunks.loaded.contains_key(&id) {
+        let stale = chunks.stale.contains(&id);
+        if stale && !Arc::ptr_eq(&mesh.places, &map.0.places()) {
+            // The village changed again while this was being drawn.
+            continue;
+        }
+        if stale || !chunks.loaded.contains_key(&id) {
+            chunks.stale.remove(&id);
+            if let Some(old) = chunks.loaded.remove(&id) {
+                commands.entity(old.entity).despawn();
+            }
             let mut loaded = spawn(&mut commands, &mut meshes, &materials, id, mesh);
             loaded.last_used = chunks.frame;
             chunks.loaded.insert(id, loaded);
@@ -366,7 +398,7 @@ fn choose(mut commands: Commands, rig: Res<Rig>, builders: Res<Builders>, mut ch
 
     let now: Vec<Entity> = show.iter().map(|id| chunks.loaded[id].entity).collect();
     for &old in shown.iter().filter(|e| !now.contains(e)) {
-        commands.entity(old).insert(Visibility::Hidden);
+        commands.entity(old).try_insert(Visibility::Hidden);
     }
     for &new in now.iter().filter(|e| !shown.contains(e)) {
         commands.entity(new).insert(Visibility::Inherited);
@@ -374,6 +406,8 @@ fn choose(mut commands: Commands, rig: Res<Rig>, builders: Res<Builders>, mut ch
     *shown = now;
     chunks.visible = show.len();
     chunks.triangles = show.iter().map(|id| chunks.loaded[id].triangles).sum();
+    // Old ground stays in view until the new one is ready.
+    wanted.extend(show.iter().filter(|id| chunks.stale.contains(*id)).map(|&id| (0.0, id)));
     chunks.missing = wanted.len();
 
     // Replace the whole queue, nearest last, so stale requests are dropped.
@@ -402,6 +436,7 @@ fn choose(mut commands: Commands, rig: Res<Rig>, builders: Res<Builders>, mut ch
             .collect();
         old.sort_by_key(|(used, id)| (*used, u8::MAX - id.level));
         for (_, id) in old.into_iter().take(chunks.loaded.len() - KEPT_CHUNKS) {
+            chunks.stale.remove(&id);
             if let Some(loaded) = chunks.loaded.remove(&id) {
                 commands.entity(loaded.entity).despawn();
             }

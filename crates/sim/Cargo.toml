@@ -8,3 +8,9 @@ publish.workspace = true
 
 [dependencies]
 glam.workspace = true
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+rand_chacha = { version = "0.10.1", features = ["serde"] }
+serde.workspace = true
+
+[dev-dependencies]
+data.workspace = true

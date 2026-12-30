@@ -127,6 +127,32 @@ fn cloud(out: &mut Shape, d: Vec3, size: f32, rng: &mut Rng) {
     }
 }
 
+/// Closer than this, shadows can be seen.
+const SHADOWS_SEEN: f32 = 130.0;
+/// The sun waits until the player has gone this far, as an angle around the planet.
+const SUN_WAITS: f32 = 0.15;
+
+/// The place that the sun shines for.
+///
+/// Turning the sun even a little makes every shadow crawl and flicker. So while shadows can be seen it stands
+/// still, and only moves on when the player has gone far away.
+#[derive(Default)]
+struct SunPlace {
+    at: Option<Vec3>,
+    catching_up: bool,
+}
+
+impl SunPlace {
+    fn follow(&mut self, focus: Vec3, distance: f32, seconds: f32) -> Vec3 {
+        let at = self.at.filter(|_| distance < SHADOWS_SEEN).unwrap_or(focus);
+        let behind = at.angle_between(focus);
+        self.catching_up = behind > if self.catching_up { 0.002 } else { SUN_WAITS };
+        let at = if self.catching_up { at.lerp(focus, 1.0 - (-2.0 * seconds).exp()).normalize() } else { at };
+        self.at = Some(at);
+        at
+    }
+}
+
 /// 0 in space and 1 under the sky.
 fn air(distance: f32) -> f32 {
     1.0 - smoothstep(220f32.ln(), 850f32.ln(), distance.ln())
@@ -135,7 +161,7 @@ fn air(distance: f32) -> f32 {
 fn follow_view(
     mut commands: Commands,
     rig: Res<Rig>,
-    clock: Res<crate::Clock>,
+    (clock, time, mut sun_place): (Res<crate::Clock>, Res<Time<Real>>, Local<SunPlace>),
     quality: Res<Quality>,
     mut clear: ResMut<ClearColor>,
     mut ambient: ResMut<GlobalAmbientLight>,
@@ -155,7 +181,7 @@ fn follow_view(
 ) {
     let (eye, air) = (rig.eye(), air(rig.view.distance));
     // It is always a sunny morning where you look. Day and night come later.
-    let place = Site::new(rig.view.focus);
+    let place = Site::new(sun_place.follow(rig.view.focus, rig.view.distance, time.delta_secs().min(0.1)));
     let sun = (place.up * 0.95 - place.east * 0.75 - place.north * 0.42 * air + place.north * 0.4 * (1.0 - air)).normalize();
     for (mut t, mut light) in &mut suns {
         *t = Transform::default().looking_to(-sun, place.north);

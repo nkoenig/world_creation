@@ -146,7 +146,7 @@ impl World {
         let decay = if v.spoiled { life.shelter_decay * 2.0 } else { life.shelter_decay };
         let built = if v.doing == Action::Build { life.build_gain } else { 0.0 };
         v.shelter = (v.shelter + (built - decay - flood * 0.35) * dt).clamp(0.0, 100.0);
-        v.safety += (life.safety_rest - flood * 0.6 - v.safety) * 0.2 * dt;
+        v.safety = (v.safety + (life.safety_rest - flood * 0.6 - v.safety) * 0.2 * dt).max(0.0);
         v.joy += (life.joy_rest + life.joy_from_awe * v.awe - v.joy) * 0.3 * dt;
         let fed = (v.food / 1.2).min(1.0) * (water / 35.0).min(1.0) * 100.0;
         let target = 0.4 * fed + 0.3 * v.shelter + 0.2 * v.safety + 0.1 * v.joy;

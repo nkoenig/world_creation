@@ -2,7 +2,7 @@
   "valley": { "radius": 6, "max_villages": 4, "spacing": 3 },
   "weather": { "swing": 18, "memory": 0.86, "limit": 50, "first_dry_year": 4, "first_dry_amount": 34 },
   "village": {
-    "start_population": 40,
+    "start_population": 30,
     "start_shelter": 55,
     "growth": 0.09,
     "food_per_fertility": 1.6,

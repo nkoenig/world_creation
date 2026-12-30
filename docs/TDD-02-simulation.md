@@ -136,7 +136,7 @@ The square root keeps early villages important and stops late worlds from floodi
 | Electric | 7,500 | 94.9 | 800 | 8.4 |
 | Space | 13,000 | 124.9 | 1,100 | 8.8 |
 
-This meets the 7 to 9 minute goal in BEL-4. A new world with 40 creatures earns about 7 a minute, so it starts with 50 belief already in the tank.
+This meets the 7 to 9 minute goal in BEL-4. A new world with 30 creatures earns about 6 a minute, so it starts with 50 belief already in the tank.
 
 **Awe**
 

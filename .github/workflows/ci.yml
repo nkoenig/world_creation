@@ -53,20 +53,29 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: cache
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/bin/cargo-ndk
-            ~/.gradle/caches
             target
-          key: android-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'android/**/*.gradle') }}
+          key: android-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'Cargo.toml', '.cargo/config.toml') }}
       - name: Install Rust target and cargo-ndk
         run: |
           rustup target add aarch64-linux-android
           command -v cargo-ndk || cargo install cargo-ndk --locked
       - name: Build the game library
         run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" cargo ndk -t arm64-v8a -P 31 -o android/app/src/main/jniLibs build --release --locked -p world_creation --lib
+      # Saved here, so a problem in a later step does not cost another full build.
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/cargo-ndk
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Build the app
         working-directory: android
         run: sh ./gradlew --no-daemon assembleRelease
@@ -75,7 +84,7 @@ jobs:
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           apk=android/app/build/outputs/apk/release/app-release.apk
           "$tools/aapt2" dump badging "$apk" | tee badging.txt
-          ! grep "android.permission.INTERNET" badging.txt
+          if grep "android.permission.INTERNET" badging.txt; then exit 1; fi
           grep "targetSdkVersion:'36'" badging.txt
           "$tools/zipalign" -c -P 16 -v 4 "$apk" | tail -1
           "$tools/apksigner" verify --print-certs "$apk"

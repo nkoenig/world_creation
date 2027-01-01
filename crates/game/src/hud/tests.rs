@@ -4,7 +4,7 @@ use super::{Card, Desk, Press};
 use crate::{
     Clock,
     builder::{Builder, Model, Step, Tab},
-    camera::Level,
+    camera::{Level, View},
     creatures::CreatureMeshes,
     quality::ScreenSize,
     tests::Player,
@@ -478,6 +478,42 @@ fn closer_and_farther_move_between_valley_and_village() {
     player.press("Farther");
     player.wait(2.0);
     assert_eq!(player.rig().level, Level::Region);
+}
+
+/// In the first playtests the oldest village moved away, and its old place looked like an empty valley.
+#[test]
+fn a_loaded_world_shows_its_village_even_if_it_moved() {
+    let mut valley = Valley::new(SEED);
+    valley.fast_forward(5 * TICKS_PER_YEAR);
+    // Dry land, far enough to be out of view from the old place.
+    let land = &valley.world().state().land;
+    let to = *land.valley.iter().rfind(|&&t| land.is_dry_land(t) && land.height[t as usize] < 16.0).unwrap();
+    valley.change(|s| {
+        s.villages.truncate(1);
+        s.villages[0].tile = to;
+    });
+    let loaded = Valley::from_bytes(&valley.world().to_bytes()).unwrap();
+    let mut player = Player::with(loaded);
+    player.press("Go to the valley");
+    player.wait(2.0);
+    assert!(player.sees("Closer"), "the village is in view");
+    let name = player.state().villages[0].name.clone();
+    assert!(player.sees(&format!("{name}\n")));
+    player.press("Closer");
+    player.wait(2.0);
+    assert!(player.creatures_shown() > 10);
+
+    // Where the valley began, nobody is left.
+    let site = player.get::<crate::WorldMap>().0.terrain.site;
+    for (view, level) in [(View::region(&site), Level::Region), (View::village(&site), Level::Village)] {
+        player.rig().view = view;
+        player.wait(0.1);
+        assert_eq!(player.rig().level, level);
+        assert_eq!(player.creatures_shown(), 0);
+        player.press("Find a village");
+        player.wait(2.0);
+        assert!(player.creatures_shown() > 10);
+    }
 }
 
 #[test]

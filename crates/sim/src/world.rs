@@ -7,6 +7,7 @@ use crate::{
     land::{Land, SEASON_TICKS},
     random::Streams,
     rules::{Field, Rules},
+    species::Species,
     state::{Action, Personality, State, Village, VillageId},
     terrain::Terrain,
 };
@@ -51,6 +52,7 @@ impl World {
             recent_wishes: Vec::new(),
             random: Streams::new(dice),
             next_id: 1,
+            species: Species::STARTER,
         };
         let mut world = Self { state, rules, grid, events: Vec::new() };
         let rng = &mut world.state.random.free_will;
@@ -58,6 +60,12 @@ impl World {
         let population = world.rules.balance.village.start_population;
         world.add_village(home, population, personality);
         world
+    }
+
+    /// The creatures that will live in a new world.
+    pub fn with_species(mut self, species: Species) -> Self {
+        self.state.species = species;
+        self
     }
 
     /// Read-only. The world only changes through commands and ticks.
@@ -74,12 +82,16 @@ impl World {
     }
 
     pub fn to_bytes(&self) -> Vec<u8> {
-        postcard::to_allocvec(&self.state).expect("a world can always be written")
+        postcard::to_allocvec(&(&self.state, self.state.species)).expect("a world can always be written")
     }
 
     /// `None` if the bytes are not a world from this version.
     pub fn from_bytes(bytes: &[u8], rules: Arc<Rules>, grid: Arc<TileGrid>) -> Option<Self> {
-        let state: State = postcard::from_bytes(bytes).ok()?;
+        let (mut state, rest) = postcard::take_from_bytes::<State>(bytes).ok()?;
+        // Worlds from before the creature builder end here. Their creatures are the starter ones.
+        if !rest.is_empty() {
+            state.species = postcard::from_bytes(rest).ok()?;
+        }
         (state.land.height.len() == grid.directions.len()).then(|| Self::from_state(state, rules, grid))
     }
 

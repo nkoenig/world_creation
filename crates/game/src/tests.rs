@@ -2,8 +2,9 @@
 
 use crate::{
     Clock, GamePlugin,
+    builder::{Builder, BuilderPlugin, Model},
     camera::{CLOSEST, FARTHEST, Level, Rig},
-    hud::HudPlugin,
+    hud::{HudPlugin, Press},
     lifecycle::Session,
     planet::Chunks,
     quality::{MainCamera, Quality, WorldImage},
@@ -29,7 +30,7 @@ use bevy::{
     },
     time::TimeUpdateStrategy,
     ui::UiGlobalTransform,
-    window::{AppLifecycle, PrimaryWindow},
+    window::{AppLifecycle, PrimaryWindow, WindowResized},
     winit::WinitPlugin,
 };
 use sim::Speed;
@@ -51,6 +52,15 @@ impl Player {
     }
 
     pub fn with(valley: Valley) -> Self {
+        Self::start(valley, Builder::default())
+    }
+
+    /// Someone who has never played before.
+    pub fn first_time() -> Self {
+        Self::start(Valley::new(crate::valley::SEED), Builder::first())
+    }
+
+    fn start(valley: Valley, builder: Builder) -> Self {
         let no_graphics = WgpuSettings { backends: None, ..default() };
         let mut app = App::new();
         app.add_plugins(
@@ -60,7 +70,8 @@ impl Player {
                 .disable::<LogPlugin>(),
         )
         .insert_resource(valley)
-        .add_plugins((GamePlugin, HudPlugin, SpeedTestPlugin));
+        .insert_resource(builder)
+        .add_plugins((GamePlugin, HudPlugin, BuilderPlugin, SpeedTestPlugin));
         app.finish();
         app.cleanup();
         let window = app.world_mut().query_filtered::<Entity, With<PrimaryWindow>>().single(app.world()).unwrap();
@@ -144,6 +155,19 @@ impl Player {
         self.frames(1, FRAME);
     }
 
+    /// A whole drag with one finger.
+    pub fn swipe(&mut self, from: Vec2, to: Vec2) {
+        self.slide([from], [to]);
+        self.lift([to]);
+    }
+
+    pub fn resize(&mut self, size: Vec2) {
+        self.app.world_mut().get_mut::<Window>(self.window).unwrap().resolution.set(size.x, size.y);
+        let window = self.window;
+        self.app.world_mut().write_message(WindowResized { window, width: size.x, height: size.y });
+        self.frames(3, FRAME);
+    }
+
     pub fn texts(&mut self) -> Vec<String> {
         let world = self.app.world_mut();
         world.query::<(&Text, &InheritedVisibility)>().iter(world).filter(|t| t.1.get()).map(|t| t.0.0.clone()).collect()
@@ -162,6 +186,18 @@ impl Player {
             .find(|(text, _)| text.0.lines().next() == Some(label))
             .map(|(_, parent)| parent.parent());
         let button = button.unwrap_or_else(|| panic!("no button says {label}"));
+        self.press_entity(button);
+    }
+
+    /// Finds a button without words by what it does.
+    pub fn press_what(&mut self, what: &Press) {
+        let world = self.app.world_mut();
+        let found = world.query::<(Entity, &Press)>().iter(world).find(|(_, press)| *press == what).map(|b| b.0);
+        self.press_entity(found.unwrap_or_else(|| panic!("no button for {what:?}")));
+    }
+
+    fn press_entity(&mut self, button: Entity) {
+        let world = self.app.world();
         let node = world.get::<ComputedNode>(button).unwrap();
         let place = world.get::<UiGlobalTransform>(button).unwrap().translation * node.inverse_scale_factor();
         self.tap(place);
@@ -205,7 +241,7 @@ impl Player {
     /// Place, motion number and visibility of every creature.
     fn creatures(&mut self) -> Vec<(Vec3, u32, bool)> {
         let world = self.app.world_mut();
-        let mut creatures = world.query::<(&Transform, &MeshTag, &Visibility)>();
+        let mut creatures = world.query_filtered::<(&Transform, &MeshTag, &Visibility), Without<Model>>();
         creatures.iter(world).map(|(t, tag, v)| (t.translation, tag.value >> 16, *v != Visibility::Hidden)).collect()
     }
 

@@ -1,6 +1,14 @@
 //! 120 creatures that share one mesh and one material, animated by the graphics chip (TDD-03 section 5).
 
-use crate::{Clock, Map, Place, WorldMap, camera::Rig, creature_kit::Species, look::hex, meshes::Shape, quality::Quality, valley::Valley};
+use crate::{
+    Clock, Map, Place, WorldMap,
+    camera::Rig,
+    creature_kit::{Detail, shape},
+    look::hex,
+    meshes::Shape,
+    quality::Quality,
+    valley::Valley,
+};
 use bevy::{
     asset::embedded_asset,
     light::NotShadowCaster,
@@ -11,7 +19,7 @@ use bevy::{
     shader::ShaderRef,
 };
 use sim::{
-    Action, Speed,
+    Action, Species, Speed,
     noise::Rng,
     village::{Point, distance},
 };
@@ -23,14 +31,14 @@ const WALK_SPEED: f32 = 1.1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u32)]
-enum Motion {
+pub enum Motion {
     Idle = 0,
     Walk = 1,
     Cheer = 2,
 }
 
 /// Packs what the shader needs to know about one creature.
-fn tag(motion: Motion, phase: f32) -> u32 {
+pub fn tag(motion: Motion, phase: f32) -> u32 {
     (motion as u32) << 16 | (phase.rem_euclid(1.0) * 65535.0) as u32
 }
 
@@ -41,13 +49,19 @@ pub struct CreatureMotion {
     time: Vec4,
 }
 
+impl CreatureMotion {
+    pub fn at(seconds: f32) -> Self {
+        Self { time: Vec4::X * seconds }
+    }
+}
+
 impl MaterialExtension for CreatureMotion {
     fn vertex_shader() -> ShaderRef {
         "embedded://world_creation/creature.wesl".into()
     }
 }
 
-type CreatureMaterial = ExtendedMaterial<StandardMaterial, CreatureMotion>;
+pub type CreatureMaterial = ExtendedMaterial<StandardMaterial, CreatureMotion>;
 
 /// An actor that shows what its village is doing. It can be sent to another village at any time.
 #[derive(Component)]
@@ -67,10 +81,12 @@ struct Creature {
 }
 
 #[derive(Resource)]
-struct CreatureMeshes {
+pub struct CreatureMeshes {
     near: Handle<Mesh>,
     far: Handle<Mesh>,
     material: Handle<CreatureMaterial>,
+    /// What the meshes look like now.
+    pub species: Species,
     /// World seconds that have been animated.
     seconds: f32,
 }
@@ -86,7 +102,29 @@ impl Plugin for CreaturePlugin {
         app.add_plugins(MaterialPlugin::<CreatureMaterial>::default())
             .insert_resource(CreatureRng(Rng::new(5)))
             .add_systems(Startup, setup)
-            .add_systems(Update, (assign, show, live).chain().after(crate::camera::CameraSet));
+            .add_systems(Update, (dress, assign, show, live).chain().after(crate::camera::CameraSet));
+    }
+}
+
+/// A soft disc of shade that stands in for a shadow.
+pub fn shade_disc() -> Mesh {
+    let mut disc = Shape::default();
+    disc.lathe(Transform::IDENTITY, &[(0.38, 0.0, hex(0xffffff)), (0.0, 0.004, hex(0xffffff))], 10);
+    disc.into_mesh()
+}
+
+pub fn shade() -> StandardMaterial {
+    StandardMaterial { base_color: Color::srgba(0.05, 0.05, 0.15, 0.35), unlit: true, alpha_mode: AlphaMode::Blend, ..default() }
+}
+
+/// Gives the creatures the shape of the species that lives in this world.
+fn dress(valley: Res<Valley>, mut shared: ResMut<CreatureMeshes>, mut meshes: ResMut<Assets<Mesh>>) {
+    let species = valley.world().state().species;
+    if shared.species != species {
+        shared.species = species;
+        for (mesh, detail) in [(&shared.near, Detail::Near), (&shared.far, Detail::Far)] {
+            let _ = meshes.insert(mesh, shape(&species, detail).into_creature_mesh());
+        }
     }
 }
 
@@ -97,21 +135,16 @@ fn setup(
     mut materials: ResMut<Assets<CreatureMaterial>>,
     mut plain_materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    let species = Species::STARTER;
     let shared = CreatureMeshes {
-        near: meshes.add(Species::STARTER.shape(true).into_creature_mesh()),
-        far: meshes.add(Species::STARTER.shape(false).into_creature_mesh()),
+        near: meshes.add(shape(&species, Detail::Near).into_creature_mesh()),
+        far: meshes.add(shape(&species, Detail::Far).into_creature_mesh()),
+        species,
         material: materials.add(CreatureMaterial { base: crate::planet::matte(), extension: CreatureMotion::default() }),
         seconds: 0.0,
     };
-    let mut disc = Shape::default();
-    disc.lathe(Transform::IDENTITY, &[(0.38, 0.0, hex(0xffffff)), (0.0, 0.004, hex(0xffffff))], 10);
-    let shade = meshes.add(disc.into_mesh());
-    let shade_material = plain_materials.add(StandardMaterial {
-        base_color: Color::srgba(0.05, 0.05, 0.15, 0.35),
-        unlit: true,
-        alpha_mode: AlphaMode::Blend,
-        ..default()
-    });
+    let disc = meshes.add(shade_disc());
+    let shade_material = plain_materials.add(shade());
     for _ in 0..Quality::MOST_CREATURES {
         let creature = Creature {
             village: None,
@@ -133,12 +166,7 @@ fn setup(
             creature,
             NotShadowCaster,
             // A soft disc of shade stands in for a shadow.
-            children![(
-                Mesh3d(shade.clone()),
-                MeshMaterial3d(shade_material.clone()),
-                Transform::from_xyz(0.0, 0.03, 0.0),
-                NotShadowCaster
-            )],
+            children![(Mesh3d(disc.clone()), MeshMaterial3d(shade_material.clone()), Transform::from_xyz(0.0, 0.03, 0.0), NotShadowCaster)],
         ));
     }
     commands.insert_resource(shared);

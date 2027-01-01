@@ -3,13 +3,19 @@
 use super::{Card, Desk, Press};
 use crate::{
     Clock,
+    builder::{Builder, Model, Step, Tab},
     camera::Level,
+    creatures::CreatureMeshes,
     quality::ScreenSize,
     tests::Player,
     valley::{News, SEED, Valley},
 };
-use bevy::prelude::*;
-use sim::{Action, Event, Reason, Speed, Wish, WishEnding, clock::TICKS_PER_YEAR};
+use bevy::{prelude::*, ui::UiGlobalTransform};
+use sim::{
+    Action, Event, Reason, Species, Speed, Wish, WishEnding,
+    clock::TICKS_PER_YEAR,
+    species::{Body, Head, Legs, Pattern, Tail},
+};
 
 /// In front of one kind of view, with a full jar.
 fn at(level: Level) -> Player {
@@ -301,24 +307,166 @@ fn the_belief_jar_explains_itself() {
 }
 
 #[test]
-fn a_new_world_needs_a_second_yes() {
+fn a_first_time_player_makes_a_creature_and_it_comes_to_life() {
+    let mut player = Player::first_time();
+    assert!(player.sees("Build your creature"));
+    assert!(!player.sees("Belief") && !player.sees("Menu"), "the builder has the screen to itself");
+    player.wait(3.0);
+    assert!(!player.sees("Back"), "there is no world to go back to");
+    assert_eq!(player.state().tick, 0, "the world waits");
+
+    player.press("Four legs");
+    for (tab, choice) in [("Head", "Beak"), ("Legs", "Stilts"), ("Tail", "Fluffy"), ("Pattern", "Stripes")] {
+        player.press(tab);
+        player.press(choice);
+    }
+    player.press("Skin");
+    player.press_what(&Press::Build(Step::Paint(0xb58cff)));
+    player.press("Extras");
+    player.press_what(&Press::Build(Step::Paint(0x2f7d3c)));
+    player.press("Bring it to life");
+    let made = Species {
+        body: Body::FourLegs,
+        head: Head::Beak,
+        legs: Legs::Stilts,
+        tail: Tail::Plume,
+        pattern: Pattern::Stripes,
+        skin: 0xb58cff,
+        accent: 0x2f7d3c,
+        ..Species::STARTER
+    };
+    player.wait(3.0);
+    assert_eq!(player.state().species, made);
+    assert_eq!(player.get::<CreatureMeshes>().species, made, "everyone in the village looks like it");
+    assert_eq!(player.rig().level, Level::Village);
+    assert!(player.sees("They live their own lives"));
+    assert!(player.state().tick > 0);
+    assert_eq!(model(&mut player).2, Visibility::Hidden);
+    player.press("Watch them");
+    assert!(player.sees("Menu"));
+}
+
+#[test]
+fn the_old_world_is_safe_until_a_second_yes() {
     let mut player = at(Level::Region);
     player.app.world_mut().resource_mut::<Valley>().fast_forward(5 * TICKS_PER_YEAR);
-    player.press("Menu");
-    player.press("New world");
-    assert!(player.sees("This one will be gone for good."));
-    player.press("Keep this one");
-    assert!(player.state().tick > 4 * TICKS_PER_YEAR);
-    player.press("Menu");
-    player.press("New world");
+    player.press("1x");
+    let (view, species) = (player.rig().view, player.state().species);
+    let build = |player: &mut Player| {
+        player.press("Menu");
+        player.press("New world");
+        player.wait(2.0);
+        player.press("Slider");
+        player.state().tick
+    };
+    let tick = build(&mut player);
+    player.press("Back");
+    assert_eq!(player.get::<Clock>().0.speed, Speed::Double);
+    player.wait(2.0);
+    assert!(player.rig().view.focus.distance(view.focus) < 1e-3);
+    assert!(player.state().tick > tick);
+
+    let tick = build(&mut player);
+    player.press("Bring it to life");
+    assert!(player.sees("Your old world will be gone for good."));
+    player.press("Not yet");
+    assert!(player.sees("Surprise me"));
+    player.press("Bring it to life");
+    player.press("Keep my old world");
+    player.wait(2.0);
+    assert!(player.state().tick > tick);
+    assert_eq!(player.state().species, species);
+
+    build(&mut player);
+    player.press("Bring it to life");
     player.press("Start a new world");
     player.wait(0.5);
     assert!(player.state().tick < TICKS_PER_YEAR);
-    assert_eq!(player.state().seed, SEED);
+    assert_eq!((player.state().seed, player.state().species.body), (SEED, Body::Slider));
+    assert_eq!(player.get::<Clock>().0.speed, Speed::Normal);
+    player.press("Watch them");
     // The menu button also closes the menu.
     player.press("Menu");
     player.press("Menu");
     assert_eq!(*card(&player), Card::None);
+}
+
+/// Angle, size and visibility of the creature in the builder.
+fn model(player: &mut Player) -> (f32, f32, Visibility) {
+    let world = player.app.world_mut();
+    let (model, visibility) = world.query::<(&Model, &Visibility)>().single(world).unwrap();
+    (model.angle, model.size, *visibility)
+}
+
+#[test]
+fn a_finger_turns_the_creature_and_not_the_world() {
+    let mut player = Player::first_time();
+    player.wait(1.0);
+    let (angle, size, visibility) = model(&mut player);
+    assert!(size > 2.0 && visibility == Visibility::Inherited);
+    let view = player.rig().view;
+    player.swipe(Vec2::new(200.0, 400.0), Vec2::new(400.0, 400.0));
+    player.wait(0.5);
+    assert!(model(&mut player).0 > angle + 1.5);
+    assert_eq!(player.rig().view, view);
+    // Another tab turns it back. The tail is best seen from behind.
+    player.press("Head");
+    player.wait(1.5);
+    assert!((model(&mut player).0 - angle).abs() < 0.4);
+    player.press("Tail");
+    player.wait(1.5);
+    assert!(model(&mut player).0 > angle + 2.0);
+}
+
+#[test]
+fn the_builder_says_when_a_choice_would_change_nothing() {
+    let mut player = Player::first_time();
+    player.press("Slider");
+    player.press("Legs");
+    assert!(player.sees("Sliders have no legs."));
+    assert!(!player.sees("Hooves"));
+    player.press("Head");
+    player.press("Beak");
+    player.press("Tummy");
+    player.press_what(&Press::Build(Step::Paint(0xffffff)));
+    player.press("Pattern");
+    player.press("Spots");
+    player.press("Tummy");
+    assert!(player.sees("This one has no tummy color."));
+}
+
+#[test]
+fn surprise_me_makes_another_creature_every_time() {
+    let mut player = Player::first_time();
+    let now = |player: &Player| player.get::<Builder>().draft.as_ref().unwrap().species;
+    for _ in 0..5 {
+        let before = now(&player);
+        player.press("Surprise me");
+        player.wait(0.2);
+        assert_ne!(now(&player), before);
+    }
+}
+
+#[test]
+fn the_builder_fits_on_a_phone() {
+    let mut player = Player::first_time();
+    let size = Vec2::new(914.0, 411.0);
+    player.resize(size);
+    player.app.world_mut().resource_mut::<Desk>().say("The saved world could not be read, so here is a new one.".into());
+    player.wait(0.1);
+    assert!(player.sees("could not be read"), "bad news is not missed");
+    for tab in Tab::ALL {
+        player.press_what(&Press::Build(Step::Tab(tab)));
+        let world = player.app.world_mut();
+        let buttons: Vec<Rect> =
+            world.query_filtered::<(&ComputedNode, &UiGlobalTransform), With<Press>>().iter(world).map(|b| super::area(b.0, b.1)).collect();
+        assert!(buttons.len() >= 13, "{tab:?}");
+        for (k, a) in buttons.iter().enumerate() {
+            assert!(a.width() >= 47.9 && a.height() >= 47.9, "{a:?}");
+            assert!(a.min.cmpge(Vec2::ZERO).all() && a.max.cmple(size).all(), "{tab:?}: {a:?} is off the screen");
+            assert!(buttons[k + 1..].iter().all(|b| a.intersect(*b).is_empty()), "{tab:?}: {a:?} is under another button");
+        }
+    }
 }
 
 #[test]

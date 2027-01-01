@@ -67,6 +67,15 @@ Buttons use words. Icons, hints, tablet layout, text sizes and sound come later.
 | Codex | Species pages, and later the family tree |
 | Settings | Sound, text size, reduced motion, reduced flashing, quality, 30 or 60 fps |
 
+### The creature builder now
+
+- It opens by itself when there is no world yet, and from Menu, New world. The world stands still meanwhile. The old world is lost only after a second yes, and Back returns to it.
+- The creature stands on the meadow of the real planet, with the first village behind it, at 2.3 times its real size. A finger turns it. The Tail tab shows it from behind. It cheers after every change.
+- Five tabs for parts and three for colors. There are 16 colors, all from the palette in [ART.md](ART.md). A tab says so when its choices would change nothing, such as legs on a slider.
+- "Surprise me" always gives a new outline, and colors that can be told apart.
+- The parts change only how the creature looks. Traits that do something come with evolution.
+- Still missing: the home biome, which needs the planet of task 2.1, and a name for the species, which comes with the codex.
+
 The evolution card does not stop time or cover the world. If the player does nothing, evolution goes ahead by itself.
 
 **Leaving the game:** the Android Back gesture closes the top card, then pauses, then asks to exit.

@@ -1,6 +1,7 @@
 //! Keeps the world safe: every 45 seconds, and at once when the player leaves (TDD-01 section 6).
 
 use crate::{
+    builder::Builder,
     lifecycle::{Session, folder},
     valley::{SEED, Valley},
 };
@@ -70,17 +71,17 @@ impl Saver {
     }
 }
 
-/// Reads the saved world, or starts a new one. Says so if something was wrong.
-pub fn open(folder: &std::path::Path) -> (Valley, Option<&'static str>) {
+/// Reads the saved world, if there is one. Says so if something was wrong.
+pub fn open(folder: &std::path::Path) -> (Option<Valley>, Option<&'static str>) {
     let read = |bytes: Vec<u8>, note| match Valley::from_bytes(&bytes) {
-        Some(valley) => (valley, note),
-        None => (Valley::new(dice()), Some("news.damaged")),
+        Some(valley) => (Some(valley), note),
+        None => (None, Some("news.damaged")),
     };
     match save::load(folder) {
-        Loaded::Nothing => (Valley::new(dice()), None),
+        Loaded::Nothing => (None, None),
         Loaded::World(bytes) => read(bytes, None),
         Loaded::Backup(bytes) => read(bytes, Some("news.backup")),
-        Loaded::Damaged => (Valley::new(dice()), Some("news.damaged")),
+        Loaded::Damaged => (None, Some("news.damaged")),
     }
 }
 
@@ -95,20 +96,27 @@ impl Plugin for SavingPlugin {
     fn build(&self, app: &mut App) {
         let folder = folder().unwrap_or_else(|| "saves".into()).join("worlds/1");
         let (valley, trouble) = open(&folder);
-        app.insert_resource(valley).insert_resource(Saver { trouble, ..Saver::new(folder) }).add_systems(Last, keep);
+        // Without a world, the player starts by making a creature.
+        app.insert_resource(if valley.is_some() { Builder::default() } else { Builder::first() });
+        app.insert_resource(valley.unwrap_or_else(|| Valley::new(dice())))
+            .insert_resource(Saver { trouble, ..Saver::new(folder) })
+            .add_systems(Last, keep);
     }
 }
 
 fn keep(
     time: Res<Time<Real>>,
     valley: Res<Valley>,
-    session: Res<Session>,
+    (session, builder): (Res<Session>, Res<Builder>),
     mut saver: ResMut<Saver>,
     mut was_away: Local<bool>,
     mut exit: MessageReader<AppExit>,
 ) {
     let left = session.welcome_back && !*was_away;
     *was_away = session.welcome_back;
+    if builder.is_first() {
+        return;
+    }
     if left || exit.read().next().is_some() {
         saver.save_now(&valley);
         return;
@@ -145,14 +153,35 @@ mod tests {
                 break;
             }
         }
-        let first = open(&folder).0.world().state().tick;
+        let first = open(&folder).0.unwrap().world().state().tick;
         assert!(first > 100);
 
         player.app.world_mut().write_message(AppLifecycle::WillSuspend);
         player.wait(0.1);
         let (saved, trouble) = open(&folder);
+        let saved = saved.unwrap();
         assert_eq!((saved.world().hash(), trouble), (player.get::<Valley>().world().hash(), None));
         assert!(saved.world().state().tick > first);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn nothing_is_saved_before_the_first_creature_is_done() {
+        let folder = std::env::temp_dir().join(format!("world-first-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let mut player = Player::first_time();
+        player.app.insert_resource(Saver::new(folder.clone())).add_systems(Last, keep);
+        player.wait(SAVE_EVERY + 1.0);
+        player.app.world_mut().write_message(AppLifecycle::WillSuspend);
+        player.wait(0.1);
+        player.press("Continue");
+        player.wait(0.2);
+        assert_eq!(player.state().tick, 0, "the world still waits");
+        assert!(matches!(save::load(&folder), Loaded::Nothing), "the next start opens the builder again");
+        player.press("Bring it to life");
+        player.app.world_mut().write_message(AppLifecycle::WillSuspend);
+        player.wait(0.1);
+        assert!(open(&folder).0.is_some());
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
@@ -160,13 +189,16 @@ mod tests {
     fn a_world_comes_back_where_it_was_left() {
         let folder = std::env::temp_dir().join(format!("world-game-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
-        let (valley, trouble) = open(&folder);
-        assert_eq!(trouble, None);
+        assert!(matches!(open(&folder), (None, None)));
+        let species = sim::Species { skin: 0xffffff, ..sim::Species::STARTER };
+        let valley = Valley::with_species(7, species);
         let mut saver = Saver::new(folder.clone());
         saver.save_now(&valley);
         saver.save_now(&valley);
         assert_eq!((saver.waiting, saver.trouble), (0, None));
         let (again, trouble) = open(&folder);
+        let again = again.unwrap();
+        assert_eq!(again.world().state().species, species);
         assert_eq!((again.world().hash(), trouble), (valley.world().hash(), None));
 
         std::fs::write(folder.join("world.sav"), "rubbish").unwrap();

@@ -36,7 +36,9 @@ A creature is one choice from each list. All 960 combinations are tested for siz
 - Three colors each: skin, belly and accent. The accent goes on the hands, feet and tail tip.
 - Squint at it from arm's length. If you can't tell two species apart by outline alone, change the outline, not the color.
 
-**To replace a part:** change its function in `crates/game/src/creature_kit.rs`, run `cargo test -p world_creation`, then `cargo run --bin preview -- creatures` to see it.
+**To replace a part:** change its function in `crates/game/src/creature_kit.rs`, run `cargo test -p world_creation`, then `cargo run --bin preview -- creatures play-paint` to see it.
+
+**To add a part:** add it at the end of its list in `crates/sim/src/species.rs`, because saved worlds store the position. Then draw it in `creature_kit.rs` and name its button in `hud/build.rs`.
 
 ## Houses
 

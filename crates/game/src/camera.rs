@@ -43,7 +43,7 @@ pub struct Tap {
 #[derive(Resource, Default)]
 pub struct ButtonAreas(pub Vec<Rect>);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct View {
     /// Point on the unit sphere at the middle of the screen.
     pub focus: Vec3,

@@ -219,7 +219,7 @@ pub fn menu(desk: &Desk, quality: Quality) -> Vec<Piece> {
         Piece::Row(vec![
             button(Press::Quality, format!("Graphics: {}", quality.name())),
             button(Press::Test, "Speed test"),
-            button(Press::AskNew, "New world"),
+            button(Press::NewWorld, "New world"),
             button(Press::Close, "Close"),
         ]),
     ])]
@@ -234,13 +234,6 @@ pub fn welcome(world: &World) -> Vec<Piece> {
             15.0,
         ),
         Piece::Row(vec![strong(Press::Close, "Watch them")]),
-    ])]
-}
-
-pub fn ask_new() -> Vec<Piece> {
-    vec![Piece::Panel(vec![
-        text("Start a new world? This one will be gone for good.", 18.0),
-        Piece::Row(vec![strong(Press::New, "Start a new world"), button(Press::Close, "Keep this one")]),
     ])]
 }
 

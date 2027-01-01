@@ -83,9 +83,9 @@ Up to 120 creatures are on screen at village level. Giving each one its own skel
 
 Instancing only works while the mesh and material are the same, so every per-creature difference must go through the data table. M0 checks that 120 creatures of one species really become a handful of draws on your device, because Bevy uses a different method on graphics chips with fewer features.
 
-**Limits:** 1,500 triangles per creature up close and 300 farther away. The codex and creature builder use a 6,000-triangle version with a real skeleton.
+**Limits:** 1,500 triangles per creature up close and 300 farther away. The creature builder draws the same shape with rounder balls, and the codex will too. It moves with the same shader, so it needs no skeleton.
 
-**Built so far:** `creature_kit.rs` makes a mesh from a `Species`: 3 bodies, 4 heads, 4 leg sets, 4 tails and 5 patterns, all placeholder shapes. Each point stores its part number and the point it turns around, so one shader moves every body plan. Tests check all 960 combinations. The far version has up to 400 triangles for now. Trait parts are still to come.
+**Built so far:** `creature_kit.rs` makes a mesh from a `Species` (`crates/sim/src/species.rs`): 3 bodies, 4 heads, 4 leg sets, 4 tails and 5 patterns, all placeholder shapes. Each point stores its part number and the point it turns around, so one shader moves every body plan. Tests check all 960 combinations. The far version has up to 400 triangles for now. Trait parts are still to come.
 
 **Creature kit for the MVP:** 3 body plans (two legs, four legs, slider), 4 heads, 4 leg sets, 4 tails, 5 patterns, plus one part for each trait.
 

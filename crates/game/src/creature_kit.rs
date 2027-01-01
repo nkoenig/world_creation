@@ -8,6 +8,7 @@ use crate::{
     meshes::Shape,
 };
 use bevy::prelude::*;
+use sim::species::{Body, Head, Legs, Pattern, Species, Tail};
 use std::f32::consts::FRAC_PI_2;
 
 /// How a point moves. The shader has the same numbers.
@@ -29,134 +30,94 @@ const NOSE: u32 = 0x5a3a48;
 const MOUTH: u32 = 0x8a3a48;
 const HORN: u32 = 0xf0e6d8;
 
-macro_rules! kind {
-    ($(#[$doc:meta])* $name:ident { $($option:ident),* }) => {
-        $(#[$doc])*
-        #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-        pub enum $name { $($option),* }
-
-        impl $name {
-            pub const ALL: &[Self] = &[$(Self::$option),*];
-        }
-    };
-}
-
-kind!(
-    /// The body plan. It decides where everything else attaches.
-    Body { TwoLegs, FourLegs, Slider }
-);
-kind!(Head { LongEars, Snout, Horns, Beak });
-kind!(
-    /// Sliders have none, whatever this says.
-    Legs { Paws, Hooves, Webbed, Stilts }
-);
-kind!(Tail { Beads, Plume, Stub, Spikes });
-kind!(Pattern { Belly, Plain, Stripes, Spots, Socks });
-
-/// Everything that decides how one species looks. Colors are sRGB hex values from the palette in `docs/ART.md`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Species {
-    pub body: Body,
-    pub head: Head,
-    pub legs: Legs,
-    pub tail: Tail,
-    pub pattern: Pattern,
-    pub skin: u32,
-    pub belly: u32,
-    pub accent: u32,
-}
-
-impl Species {
-    /// The creature from the approved prototype pictures.
-    pub const STARTER: Self = Self {
-        body: Body::TwoLegs,
-        head: Head::LongEars,
-        legs: Legs::Paws,
-        tail: Tail::Beads,
-        pattern: Pattern::Belly,
-        skin: 0x54b8b0,
+/// Six very different placeholders. Together they use every part.
+pub const PLACEHOLDERS: [Species; 6] = [
+    Species::STARTER,
+    Species {
+        body: Body::FourLegs,
+        head: Head::Snout,
+        legs: Legs::Hooves,
+        tail: Tail::Plume,
+        pattern: Pattern::Stripes,
+        skin: 0xffc860,
         belly: 0xf6ecc8,
-        accent: 0xf28c5a,
+        accent: 0x7a5238,
+    },
+    Species {
+        body: Body::Slider,
+        head: Head::Horns,
+        legs: Legs::Paws,
+        tail: Tail::Stub,
+        pattern: Pattern::Spots,
+        skin: 0xb58cff,
+        belly: 0xf6ecc8,
+        accent: 0xffc4d4,
+    },
+    Species {
+        body: Body::TwoLegs,
+        head: Head::Beak,
+        legs: Legs::Webbed,
+        tail: Tail::Plume,
+        pattern: Pattern::Belly,
+        skin: 0x1c86bd,
+        belly: 0xf2fffb,
+        accent: 0xffc23a,
+    },
+    Species {
+        body: Body::FourLegs,
+        head: Head::Horns,
+        legs: Legs::Stilts,
+        tail: Tail::Spikes,
+        pattern: Pattern::Plain,
+        skin: 0x8ecb4e,
+        belly: 0xf6ecc8,
+        accent: 0x2f7d3c,
+    },
+    Species {
+        body: Body::TwoLegs,
+        head: Head::Snout,
+        legs: Legs::Paws,
+        tail: Tail::Stub,
+        pattern: Pattern::Socks,
+        skin: 0xd8688c,
+        belly: 0xf6ecc8,
+        accent: 0x5a3a48,
+    },
+];
+
+/// How much work goes into a shape.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Detail {
+    Far,
+    Near,
+    /// For one creature that fills the screen.
+    Portrait,
+}
+
+/// Feet at zero, front toward +Z, about 1 unit tall.
+pub fn shape(species: &Species, detail: Detail) -> Shape {
+    let skin = hex(species.skin);
+    let mut kit = Kit {
+        s: Shape::default(),
+        near: detail != Detail::Far,
+        smooth: if detail == Detail::Portrait { 2 } else { 1 },
+        skin,
+        shade: dim(skin, 0.62),
+        belly: hex(species.belly),
+        accent: hex(species.accent),
+        limb: hex(if species.pattern == Pattern::Socks { species.accent } else { species.skin }),
     };
-
-    /// Six very different placeholders. Together they use every part.
-    pub const PLACEHOLDERS: [Self; 6] = [
-        Self::STARTER,
-        Self {
-            body: Body::FourLegs,
-            head: Head::Snout,
-            legs: Legs::Hooves,
-            tail: Tail::Plume,
-            pattern: Pattern::Stripes,
-            skin: 0xffc860,
-            belly: 0xf6ecc8,
-            accent: 0x7a5238,
-        },
-        Self {
-            body: Body::Slider,
-            head: Head::Horns,
-            legs: Legs::Paws,
-            tail: Tail::Stub,
-            pattern: Pattern::Spots,
-            skin: 0xb58cff,
-            belly: 0xf6ecc8,
-            accent: 0xffc4d4,
-        },
-        Self {
-            body: Body::TwoLegs,
-            head: Head::Beak,
-            legs: Legs::Webbed,
-            tail: Tail::Plume,
-            pattern: Pattern::Belly,
-            skin: 0x1c86bd,
-            belly: 0xf2fffb,
-            accent: 0xffc23a,
-        },
-        Self {
-            body: Body::FourLegs,
-            head: Head::Horns,
-            legs: Legs::Stilts,
-            tail: Tail::Spikes,
-            pattern: Pattern::Plain,
-            skin: 0x8ecb4e,
-            belly: 0xf6ecc8,
-            accent: 0x2f7d3c,
-        },
-        Self {
-            body: Body::TwoLegs,
-            head: Head::Snout,
-            legs: Legs::Paws,
-            tail: Tail::Stub,
-            pattern: Pattern::Socks,
-            skin: 0xd8688c,
-            belly: 0xf6ecc8,
-            accent: 0x5a3a48,
-        },
-    ];
-
-    /// Feet at zero, front toward +Z, about 1 unit tall. `near` is the detailed version.
-    pub fn shape(&self, near: bool) -> Shape {
-        let mut kit = Kit {
-            s: Shape::default(),
-            near,
-            skin: hex(self.skin),
-            shade: dim(hex(self.skin), 0.62),
-            belly: hex(self.belly),
-            accent: hex(self.accent),
-            limb: hex(if self.pattern == Pattern::Socks { self.accent } else { self.skin }),
-        };
-        let frame = kit.torso(self.body);
-        kit.pattern(self.pattern, &frame);
-        kit.head(self.head, frame.neck);
-        if self.body != Body::FourLegs {
-            kit.arms(frame.shoulder);
-        }
-        for &(hip, swaps) in &frame.hips {
-            kit.legs(self.legs, hip, swaps);
-        }
-        kit.tail(self.tail, frame.tail);
-        kit.s
+    let frame = kit.torso(species.body);
+    kit.pattern(species.pattern, &frame);
+    kit.head(species.head, frame.neck);
+    if species.body != Body::FourLegs {
+        kit.arms(frame.shoulder);
     }
+    for &(hip, swaps) in &frame.hips {
+        kit.legs(species.legs, hip, swaps);
+    }
+    kit.tail(species.tail, frame.tail);
+    kit.s
 }
 
 /// A stretched ball: middle, then half its width, height and depth.
@@ -181,6 +142,8 @@ struct Frame {
 struct Kit {
     s: Shape,
     near: bool,
+    /// Rounds balls this many times finer.
+    smooth: u32,
     skin: Rgb,
     shade: Rgb,
     belly: Rgb,
@@ -191,11 +154,17 @@ struct Kit {
 
 impl Kit {
     fn big(&mut self) {
-        self.s.ball_detail = if self.near { (11, 8) } else { (6, 4) };
+        self.round((11, 8), (6, 4));
     }
 
     fn small(&mut self) {
-        self.s.ball_detail = if self.near { (6, 4) } else { (4, 3) };
+        self.round((6, 4), (4, 3));
+    }
+
+    /// Sides and rings of the balls that follow.
+    fn round(&mut self, near: (u32, u32), far: (u32, u32)) {
+        let (sides, rings) = if self.near { near } else { far };
+        self.s.ball_detail = (sides * self.smooth, rings * self.smooth);
     }
 
     /// Following points belong to a part that turns around `pivot`.
@@ -273,7 +242,7 @@ impl Kit {
                 }
             }
             Pattern::Spots => {
-                self.s.ball_detail = if self.near { (6, 3) } else { (3, 2) };
+                self.round((6, 3), (3, 2));
                 for (x, y, z) in
                     [(0.75, 0.3, 0.6), (-0.8, -0.1, 0.55), (0.1, -0.3, 1.0), (0.85, 0.1, -0.5), (-0.7, 0.45, -0.55), (0.0, 0.3, -0.95)]
                 {
@@ -344,7 +313,7 @@ impl Kit {
 
     /// Cheeks, nose and mouth. `longer` pushes them forward.
     fn muzzle(&mut self, neck: Vec3, longer: f32) {
-        self.s.ball_detail = if self.near { (8, 5) } else { (4, 3) };
+        self.round((8, 5), (4, 3));
         self.s.ball(ball(neck + Vec3::new(0.0, 0.09, 0.2 + longer * 0.5), 0.19 - longer * 0.4, 0.12, 0.15 + longer * 0.6), self.belly);
         self.small();
         if self.near {
@@ -384,7 +353,7 @@ impl Kit {
                     sides,
                 ),
                 Legs::Webbed => {
-                    self.s.ball_detail = if self.near { (6, 3) } else { (4, 3) };
+                    self.round((6, 3), (4, 3));
                     self.s.ball(ball(foot + Vec3::new(0.0, 0.03, 0.05), 0.12, 0.03, 0.13), accent);
                     self.small();
                     // The toes are too small to see from far away.
@@ -417,7 +386,7 @@ impl Kit {
                 }
             }
             Tail::Plume => {
-                self.s.ball_detail = if self.near { (8, 5) } else { (4, 3) };
+                self.round((8, 5), (4, 3));
                 let turn = Quat::from_rotation_x(-0.6);
                 self.s.ball_blend(ball(at(0.2, -0.14), 0.13, 0.27, 0.11).with_rotation(turn), skin, accent);
             }
@@ -458,7 +427,7 @@ mod tests {
         let kinds = all();
         assert_eq!(kinds.len(), 960);
         for species in kinds {
-            let (near, far) = (species.shape(true).triangles(), species.shape(false).triangles());
+            let (near, far) = (shape(&species, Detail::Near).triangles(), shape(&species, Detail::Far).triangles());
             assert!(near <= 1500, "{near} near triangles in {species:?}");
             assert!(far <= 400, "{far} far triangles in {species:?}");
         }
@@ -467,8 +436,8 @@ mod tests {
     #[test]
     fn every_combination_stands_on_the_ground_and_is_the_right_size() {
         for species in all() {
-            for near in [true, false] {
-                let (low, high) = species.shape(near).bounds();
+            for detail in [Detail::Near, Detail::Far] {
+                let (low, high) = shape(&species, detail).bounds();
                 assert!((-0.02..0.03).contains(&low.y), "feet at {} in {species:?}", low.y);
                 assert!((0.9..1.45).contains(&high.y), "{} tall in {species:?}", high.y);
                 assert!((low.x + high.x).abs() < 0.03, "lopsided {species:?}");
@@ -479,7 +448,7 @@ mod tests {
 
     #[test]
     fn placeholders_use_every_part() {
-        let has = |test: &dyn Fn(&Species) -> bool| Species::PLACEHOLDERS.iter().any(test);
+        let has = |test: &dyn Fn(&Species) -> bool| PLACEHOLDERS.iter().any(test);
         assert!(Body::ALL.iter().all(|&x| has(&|s| s.body == x)));
         assert!(Head::ALL.iter().all(|&x| has(&|s| s.head == x)));
         assert!(Legs::ALL.iter().all(|&x| has(&|s| s.legs == x)));
@@ -493,7 +462,7 @@ mod tests {
         let palette: Vec<u32> = guide.split("`#").skip(1).filter_map(|rest| u32::from_str_radix(rest.get(..6)?, 16).ok()).collect();
         assert_eq!(palette.len(), 32, "the palette has 32 colors");
         let shared = [WHITE, EYE, CHEEK, NOSE, MOUTH, HORN];
-        for color in Species::PLACEHOLDERS.iter().flat_map(|s| [s.skin, s.belly, s.accent]).chain(shared) {
+        for color in PLACEHOLDERS.iter().flat_map(|s| [s.skin, s.belly, s.accent]).chain(shared) {
             assert!(palette.contains(&color), "{color:06x} is not in docs/ART.md");
         }
     }

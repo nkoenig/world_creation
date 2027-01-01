@@ -45,6 +45,11 @@ impl Valley {
         Self::from(SimWorld::with_dice(SEED, dice, RULES.clone(), GRID.clone()))
     }
 
+    /// A new world for creatures that the player has made.
+    pub fn with_species(dice: u32, species: sim::Species) -> Self {
+        Self::from(SimWorld::with_dice(SEED, dice, RULES.clone(), GRID.clone()).with_species(species))
+    }
+
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
         SimWorld::from_bytes(bytes, RULES.clone(), GRID.clone()).filter(|w| w.state().seed == SEED).map(Self::from)
     }

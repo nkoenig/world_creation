@@ -65,6 +65,8 @@ M1 uses one region and up to 4 villages. **Gate:** is it fun? Do testers still c
 | 2.7 | Planet powers: volcano, warm or cool. Region power: move a river | TDD-04 s1 |
 | 2.8 | Terrain changes that last | TDD-03 s3 |
 
+Task 2.5 comes first, chosen by the design team. It is built except for the home biome, which needs task 2.1.
+
 **Gate:** run 20 worlds. Do they turn out differently, and can you explain why?
 
 ### M3: MVP

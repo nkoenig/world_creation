@@ -129,6 +129,10 @@ impl Rig {
         *self.eye.up()
     }
 
+    pub fn view_right(&self) -> Vec3 {
+        *self.eye.right()
+    }
+
     /// Where a point on the planet is on the screen, if the camera can see that side.
     pub fn project(&self, point: Vec3, screen: Vec2) -> Option<Vec2> {
         let eye = self.eye.translation;

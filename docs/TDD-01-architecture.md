@@ -22,7 +22,7 @@
 | Pixel 10 and 11 graphics driver | Bevy's culling shader [crashes it at startup](https://github.com/bevyengine/bevy/issues/23754). Bevy 0.20.1 avoids the shader on some Pixel 10 models | We switch off the feature that enables that shader on every Android device. After a failed start the game opens in Low quality and shows what went wrong |
 | Uneven frames on fast screens | The list below reports this with Bevy's multi-threading on 90 and 120 Hz phones | Bevy runs without multi-threading on Android. Terrain is built on our own threads |
 | Pausing and resuming | One developer's [collected list](https://github.com/bevyengine/bevy/issues/26282) reports missing suspend messages, unstable frame timing, and apps closed in the background | Section 4 has our own pause handling, tested in M0 |
-| Audio on Android | The same list reports trouble with the built-in audio | Audio sits behind a small interface of ours, so it can be swapped. Tested at the start of M2 |
+| Audio on Android | The same list reports trouble with the built-in audio | We mix sound ourselves and hand it straight to Android (TDD-05 section 5). Not yet heard on a phone |
 | Frequent breaking changes | A new version about every 3 to 5 months: 0.18 in January, 0.19 in June and 0.20 in October 2026 | Pin the exact version. Upgrade only between milestones, and only for a reason |
 | No visual editor | A planned scene file format is not released yet | In-game debug panels for tuning, and fast preview images for reviews |
 
@@ -74,9 +74,10 @@ crates/
     later               evolution, chaos, ages, codex, planet generation
   data/               loads and checks the JSON files
   save/               writes worlds to disk, with backups
+  sound/              makes every sound and mixes them, with no sound hardware
   game/               Bevy app, as plugins:
                         planet, sky, village, creatures, camera, effects, hud,
-                        saving and quality. Later: audio, settings.
+                        saving, quality and audio. Later: settings.
                         `valley` runs the simulation and keeps houses in step with it
                       Also the `preview` tool, which renders pictures for reviews
   runner/             headless balance runner

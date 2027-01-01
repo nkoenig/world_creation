@@ -6,6 +6,7 @@ use super::{
 };
 use crate::{
     Map,
+    audio::SoundChoice,
     camera::{Level, Rig},
     lifecycle::Session,
     quality::Quality,
@@ -229,7 +230,7 @@ pub fn village(id: VillageId, world: &World) -> Vec<Piece> {
     ])]
 }
 
-pub fn menu(desk: &Desk, quality: Quality) -> Vec<Piece> {
+pub fn menu(desk: &Desk, quality: Quality, sound: SoundChoice) -> Vec<Piece> {
     vec![Piece::Panel(vec![
         text(&desk.readout, 13.0),
         Piece::Row(vec![
@@ -237,12 +238,13 @@ pub fn menu(desk: &Desk, quality: Quality) -> Vec<Piece> {
             button(Press::Region, "Region"),
             button(Press::Village, "Village"),
             button(Press::Back, "Back"),
+            button(Press::Close, "Close"),
         ]),
         Piece::Row(vec![
             button(Press::Quality, format!("Graphics: {}", quality.name())),
+            button(Press::Sound, format!("Sound: {}", sound.name())),
             button(Press::Test, "Speed test"),
             button(Press::NewWorld, "New world"),
-            button(Press::Close, "Close"),
         ]),
     ])]
 }

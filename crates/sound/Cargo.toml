@@ -1,0 +1,14 @@
+[package]
+name = "sound"
+description = "Makes every sound of the game from scratch, and mixes them. Knows nothing about Bevy or sound hardware."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "listen"
+path = "src/bin/listen.rs"
+
+[dependencies]
+sim.workspace = true

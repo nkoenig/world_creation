@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sim", "crates/data", "crates/save", "crates/runner", "crates/game"]
+members = ["crates/sim", "crates/data", "crates/save", "crates/sound", "crates/runner", "crates/game"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,6 +12,7 @@ publish = false
 sim = { path = "crates/sim" }
 data = { path = "crates/data" }
 save = { path = "crates/save" }
+sound = { path = "crates/sound" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 glam = "0.33"
@@ -24,6 +25,10 @@ debug = "line-tables-only"
 
 # Tests play thousands of world years.
 [profile.dev.package.sim]
+opt-level = 3
+
+# Tests listen to minutes of sound.
+[profile.dev.package.sound]
 opt-level = 3
 
 [profile.dev.package."*"]

@@ -94,11 +94,11 @@ pub fn folder() -> Option<PathBuf> {
     None
 }
 
-fn read(name: &str) -> Option<String> {
+pub fn read(name: &str) -> Option<String> {
     std::fs::read_to_string(folder()?.join(name)).ok()
 }
 
-fn write(name: &str, text: &str) {
+pub fn write(name: &str, text: &str) {
     if let Some(folder) = folder()
         && let Err(problem) = std::fs::write(folder.join(name), text)
     {

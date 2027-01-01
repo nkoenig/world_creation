@@ -53,7 +53,7 @@ The first playable version is simpler, to find out whether the game is fun befor
 | Moving | The camera goes along when a village moves while the player watches it |
 | Menu | Camera shortcuts, graphics quality, speed test, new world |
 
-Buttons use words. Icons, hints, tablet layout, text sizes and sound come later. Each part of the screen is a description that the game compares with the last one, so it is built again only when something in it changes (`crates/game/src/hud`).
+Buttons use words. Icons, hints, tablet layout and text sizes come later. Each part of the screen is a description that the game compares with the last one, so it is built again only when something in it changes (`crates/game/src/hud`).
 
 ## 2. Screens
 
@@ -110,17 +110,39 @@ The first two wishes in a new world are guided. The start location is chosen so 
 
 ## 5. Audio
 
-| Layer | Design |
-|---|---|
-| Music | One theme per age in 3 layers: calm, busy, danger. Layers fade with the state of the region in view |
-| Place | Wind from space, then sea, birds and rivers, then village chatter as you zoom in |
-| Voices | Short made-up syllables. Pitch follows creature size |
-| Powers | A signature sound for each power |
-| Meters | A soft chime for belief gained, a yawn for a spoiled village |
+Every sound is made by our own code in `crates/sound`. There are no sound files, so there is nothing to license and the app hardly grows. Recordings can replace any of them later.
 
-- Formats: Ogg Vorbis for music and places, WAV for short effects. The budget is 80 MB.
-- At most 24 sounds at once, with warnings always heard.
-- Audio stops at once when the app is paused, and respects Android audio focus. Developers report trouble with Bevy's built-in audio on Android, so test it at the start of M2. M1 is silent. If it fails, swap in another Rust audio library behind the same interface.
+| Layer | Now |
+|---|---|
+| Music | Made up while it plays, so it never repeats exactly. Four tunes: **Stars** from space, **Morning** in the valley, **Campfire** during a festival, **Danger** when the village in view is unhappy or flooded. A tune changes at the next bar. It rests for a while after 32 bars |
+| Place | A hum from space, then wind, then water where there is water. Birds near the ground. Rain while it rains |
+| Voices | Made-up words, half spoken and half sung, from creatures that are really there. Louder when the camera is closer, and from the side they stand on. Each melody carries a feeling: chatting, happy, asking, sad or scared |
+| Powers | A signature sound for each power, and another for its risky side |
+| Meters | A soft chime for each tenth of the belief jar, a yawn for a spoiled village |
+| News | Wishes, new villages, villages that end, inventions. Each one also has a message on the screen |
+
+**What a creature sounds like** depends on its parts. The body and legs set the pitch. Horns add a soft growl, a beak slides between notes, a snout talks through the nose. Rules from the design team:
+
+- All species speak at 200 to 320 hertz, and their tunes stay below 540. Nobody is very deep or very high.
+- Music stays behind the voices. It plays at 70% volume, and steps back further while someone close by speaks.
+- They sing in the five-note scale that the music uses, so voices and music always fit together.
+- Voices hardly echo, and words do not run into each other.
+
+In the creature builder, the creature tries out its new voice after each change.
+
+**Settings:** the menu button goes from "Sound: on" to "no music" to "off", and the choice is remembered.
+
+**How it works**
+
+- The `audio` plugin in `game` watches the camera and the events of the simulation, and sends orders. The mixer in `crates/sound` turns them into samples. It knows nothing about Bevy or Android, so tests can listen to what a player would hear.
+- At most 24 sounds and 24 notes of music at once. Warnings are always heard, and chatter gives way first.
+- We do not use Bevy's built-in audio, because developers report trouble with it on Android. `audio/output.rs` talks to Android's own sound interface (AAudio) and asks for steady playback instead of the shortest delay. Computers stay silent.
+- Sound stops at once when the app is paused, a call comes in or "Welcome back" is showing. `MainActivity` asks Android for audio focus, but not while the sound is off, so the player can listen to their own music.
+- Opening the line again after headphones are plugged in or taken out is built, but like everything in `output.rs` it can only be tested on a phone.
+
+**To listen without a phone:** `cargo run --release --bin listen` writes every sound to `preview/sounds` as WAV files.
+
+Later: a theme for each age, footsteps and work sounds, warnings that come from the side of the trouble.
 
 ## 6. Requirements covered
 

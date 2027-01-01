@@ -50,7 +50,7 @@ Tasks are ordered so that each milestone can be played. Claude writes all of the
 
 M1 uses one region and up to 4 villages. **Gate:** is it fun? Do testers still choose to play after 20 minutes, on two separate days? If not, change the rules here, while it is cheap.
 
-**State:** all 8 tasks are built. The gate is open: it needs playtests (section 5). Sound was not on this list, so M1 is silent.
+**State:** all 8 tasks are built. The gate is open: it needs playtests (section 5). Sound was not on this list. It came in M2.
 
 ### M2: Living planet
 
@@ -64,6 +64,7 @@ M1 uses one region and up to 4 villages. **Gate:** is it fun? Do testers still c
 | 2.6 | Codex pages and renaming | TDD-02 s9, TDD-05 |
 | 2.7 | Planet powers: volcano, warm or cool. Region power: move a river | TDD-04 s1 |
 | 2.8 | Terrain changes that last | TDD-03 s3 |
+| 2.9 | First music, voices and sounds, and the Android sound test. Done early, from task 3.7 | TDD-05 s5 |
 
 Task 2.5 comes first, chosen by the design team. It is built except for the home biome, which needs task 2.1.
 
@@ -79,7 +80,7 @@ Task 2.5 comes first, chosen by the design team. It is built except for the home
 | 3.4 | 12 wishes, including spoiled ones | TDD-04 s2 |
 | 3.5 | Final art for 3 ages, the creature kit and 12 traits | TDD-03 |
 | 3.6 | Weather, seasons, day and night | TDD-03 s4 |
-| 3.7 | Basic music and sounds | TDD-05 s5 |
+| 3.7 | Music for each age, and sounds for what is new in M3 | TDD-05 s5 |
 | 3.8 | Teaching hints and first 15 minutes | TDD-05 s3 |
 | 3.9 | Quality levels, text sizes, reduced motion and flashing | TDD-03 s7, TDD-05 s4 |
 

@@ -71,7 +71,7 @@ impl Player {
         )
         .insert_resource(valley)
         .insert_resource(builder)
-        .add_plugins((GamePlugin, HudPlugin, BuilderPlugin, SpeedTestPlugin));
+        .add_plugins((GamePlugin, HudPlugin, BuilderPlugin, SpeedTestPlugin, crate::audio::AudioPlugin));
         app.finish();
         app.cleanup();
         let window = app.world_mut().query_filtered::<Entity, With<PrimaryWindow>>().single(app.world()).unwrap();

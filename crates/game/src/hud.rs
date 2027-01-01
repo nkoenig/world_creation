@@ -279,7 +279,11 @@ pub(crate) fn press(
                 rig.fly(View { distance: View::region(site).distance, ..view });
             }
             Press::Region => {
-                rig.fly(View::region(site));
+                // The oldest village can have moved away from where the valley began.
+                match map.0.places().first().filter(|p| !p.layout.first) {
+                    Some(oldest) => look_at(oldest.id, &mut rig, false),
+                    None => rig.fly(View::region(site)),
+                }
                 if state.tick < NEW_WORLD && !desk.welcomed {
                     desk.welcomed = true;
                     desk.card = Card::Welcome;
@@ -486,7 +490,7 @@ fn readout(time: Res<Time<Real>>, chunks: Res<Chunks>, mut desk: ResMut<Desk>, m
 fn refresh(
     mut commands: Commands,
     desk: Res<Desk>,
-    (valley, builder): (Res<Valley>, Res<Builder>),
+    (valley, builder, map, screen): (Res<Valley>, Res<Builder>, Res<WorldMap>, Res<ScreenSize>),
     rig: Res<Rig>,
     clock: Res<Clock>,
     session: Res<Session>,
@@ -507,7 +511,7 @@ fn refresh(
             Part::Time => cards::time(clock.0.speed),
             Part::Wishes => cards::wishes(&desk, world),
             Part::Bottom => match &desk.card {
-                Card::None => cards::powers(world, rig.level),
+                Card::None => cards::powers(world, &map.0, &rig, screen.0),
                 Card::Power(id) => cards::power(id, &desk, world, &rig),
                 Card::Wish(id) => cards::wish(*id, world),
                 Card::Village(id) => cards::village(*id, world),

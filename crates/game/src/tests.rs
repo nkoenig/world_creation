@@ -245,7 +245,7 @@ impl Player {
         creatures.iter(world).map(|(t, tag, v)| (t.translation, tag.value >> 16, *v != Visibility::Hidden)).collect()
     }
 
-    fn creatures_shown(&mut self) -> usize {
+    pub fn creatures_shown(&mut self) -> usize {
         self.creatures().iter().filter(|c| c.2).count()
     }
 }

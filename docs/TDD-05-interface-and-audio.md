@@ -49,6 +49,7 @@ The first playable version is simpler, to find out whether the game is fun befor
 | Region level | The name of each village with "Soft", "Tough", "Very tough" or "Spoiled" |
 | News | Short messages at the top, at most 3 at a time. Close to one village, small news of the others is left out |
 | Welcome | One card in a new world: they live their own lives, messages tell what they do, a star is a wish |
+| Finding | "Go to the valley" shows the oldest village, wherever it lives now. If no village is in view, a "Find a village" button flies to the nearest |
 | Moving | The camera goes along when a village moves while the player watches it |
 | Menu | Camera shortcuts, graphics quality, speed test, new world |
 

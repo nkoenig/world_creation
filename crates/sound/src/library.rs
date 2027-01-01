@@ -3,7 +3,7 @@
 use crate::{
     Clip, RATE,
     synth::{Filter, bell, drum, finish, flute, kalimba, marimba, noise, pad, record, repeat, shaker},
-    voice::{Feeling, Voice},
+    voice::{Feeling, Spoken, Voice},
 };
 use sim::noise::{Rng, smoothstep};
 use std::{f32::consts::TAU, sync::LazyLock};
@@ -125,6 +125,8 @@ pub struct Note {
     pub volume: f32,
     /// How much of it echoes, from 0 to 1.
     pub echo: f32,
+    /// The music steps back for these.
+    pub spoken: bool,
 }
 
 /// Recordings that never change.
@@ -186,13 +188,28 @@ impl Library {
 
     /// Everything to play for a cue.
     pub fn score(&self, cue: Cue, voice: &Voice, rng: &mut Rng) -> Vec<Note> {
-        let note = |clip: &Clip, after: f32, speed: f32, volume: f32, echo: f32| Note { clip: clip.clone(), after, speed, volume, echo };
+        let note = |clip: &Clip, after: f32, speed: f32, volume: f32, echo: f32| Note {
+            clip: clip.clone(),
+            after,
+            speed,
+            volume,
+            echo,
+            spoken: false,
+        };
         // Notes of a tune, in semitones above middle C.
         let tune = |clip: &Clip, notes: &[(f32, i32)], volume: f32| -> Vec<Note> {
             notes.iter().map(|(after, n)| note(clip, *after, semitones(*n), volume, 0.35)).collect()
         };
         let say = |feeling: Feeling, after: f32, volume: f32, rng: &mut Rng| -> Vec<Note> {
-            voice.say(feeling, rng).into_iter().map(|s| note(&s.clip, after + s.after, s.speed, volume, VOICE_ECHO)).collect()
+            let spoken = |s: Spoken| Note {
+                clip: s.clip,
+                after: after + s.after,
+                speed: s.speed,
+                volume: volume * 1.5,
+                echo: VOICE_ECHO,
+                spoken: true,
+            };
+            voice.say(feeling, rng).into_iter().map(spoken).collect()
         };
         match cue {
             Cue::Tap => vec![note(&self.marimba, 0.0, semitones(12), 0.22, 0.05)],
@@ -212,7 +229,7 @@ impl Library {
                 notes
             }
             Cue::Blessing => tune(&self.bell, &[(0.0, 0), (0.09, 4), (0.18, 7), (0.27, 12), (0.4, 16), (0.55, 19)], 0.28),
-            Cue::Whisper => vec![note(&voice.whisper, 0.0, 1.0, 0.8, 0.15)],
+            Cue::Whisper => vec![Note { spoken: true, ..note(&voice.whisper, 0.0, 1.0, 0.8, 0.15) }],
             Cue::Flood => vec![note(&self.splash, 0.0, 1.0, 0.9, 0.2)],
             Cue::Fire => vec![note(&self.flames, 0.0, 1.0, 0.9, 0.1)],
             Cue::Withered => {

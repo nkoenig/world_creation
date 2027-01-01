@@ -97,7 +97,7 @@ fn recordings_have_no_clicks_at_their_ends() {
 fn all_voices_stay_in_a_pleasant_range() {
     let pitches: Vec<f32> = every_species().map(|s| Sound::of(&s).pitch).collect();
     let (low, high) = pitches.iter().fold((f32::MAX, 0.0_f32), |(low, high), p| (low.min(*p), high.max(*p)));
-    assert!(low > 195.0 && high < 450.0, "{low} to {high}");
+    assert!(low > 195.0 && high < 330.0, "{low} to {high}");
     let of = |body, head| Sound::of(&Species { body, head, ..Species::STARTER });
     assert!(of(Body::FourLegs, Head::Horns).pitch < of(Body::TwoLegs, Head::LongEars).pitch);
     assert!(of(Body::TwoLegs, Head::LongEars).pitch < of(Body::Slider, Head::Beak).pitch);
@@ -107,13 +107,16 @@ fn all_voices_stay_in_a_pleasant_range() {
 #[test]
 fn creatures_sing_in_tune_with_the_music() {
     let mut rng = Rng::new(1);
-    for species in [Species::STARTER, Species { body: Body::FourLegs, head: Head::Horns, ..Species::STARTER }] {
+    let highest = Species { body: Body::Slider, head: Head::Beak, ..Species::STARTER };
+    let lowest = Species { body: Body::FourLegs, head: Head::Horns, legs: Legs::Stilts, ..Species::STARTER };
+    for species in [Species::STARTER, highest, lowest] {
         let voice = Voice::new(&species);
         for feeling in [Feeling::Chatting, Feeling::Happy, Feeling::Asking, Feeling::Sad, Feeling::Scared] {
             let words = voice.say(feeling, &mut rng);
             assert!(words.len() >= 3);
             for word in &words {
                 let hertz = pitch(&word.clip) * word.speed;
+                assert!((155.0..540.0).contains(&hertz), "{feeling:?} reaches {hertz} hertz");
                 let note = ((hertz / 261.63).log2() * 12.0).rem_euclid(12.0);
                 let off = [0.0, 2.0, 4.0, 7.0, 9.0, 12.0].iter().map(|n| (note - n).abs()).fold(12.0, f32::min);
                 assert!(off < 0.45, "{feeling:?}: {hertz} hertz is {off} semitones off");
@@ -128,6 +131,37 @@ fn creatures_sing_in_tune_with_the_music() {
             assert!(rises(Feeling::Sad, &mut rng) < 0.95);
         }
     }
+}
+
+#[test]
+fn voices_stand_out_from_the_music() {
+    let village = |music: f32, talks: bool| {
+        let (line, mut mixer) = mixer(Scene { music, tune: Tune::Morning, ..QUIET });
+        listen(&mut mixer, 12.0);
+        if talks {
+            line.send(Order::Play { cue: Cue::Says(Feeling::Chatting), volume: 0.8, side: 0.0 }).unwrap();
+        }
+        listen(&mut mixer, 1.0)
+    };
+    let voice = power(&village(0.0, true));
+    let music = village(Scene::MUSIC, false);
+    assert!(voice > power(&music) * 1.5, "voice {voice}, music {}", power(&music));
+}
+
+#[test]
+fn the_music_steps_back_while_someone_speaks() {
+    let hear = |music: f32, talks: bool| {
+        let (line, mut mixer) = mixer(Scene { music, tune: Tune::Stars, ..QUIET });
+        listen(&mut mixer, 12.0);
+        if talks {
+            // A whisper is always the same, so it can be taken out again.
+            line.send(Order::Play { cue: Cue::Whisper, volume: 0.8, side: 0.0 }).unwrap();
+        }
+        listen(&mut mixer, 0.9).split_off(RATE as usize / 2)
+    };
+    let (both, voice, music) = (hear(1.0, true), hear(0.0, true), hear(1.0, false));
+    let rest: Vec<f32> = both.iter().zip(&voice).map(|(b, v)| b - v).collect();
+    assert!(power(&rest) < power(&music) * 0.75, "{} of {}", power(&rest), power(&music));
 }
 
 #[test]

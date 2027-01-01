@@ -39,10 +39,10 @@ fn main() {
         }
         plan
     };
-    write(folder, "1-stars", 45.0, scene([0.9, 0.0, 0.0, 0.0], 1.0, Tune::Stars), Vec::new());
-    write(folder, "2-morning-valley", 50.0, scene([0.0, 0.3, 0.3, 0.0], 1.0, Tune::Morning), chatter(4.0, 46.0, 0.35));
-    write(folder, "3-campfire", 45.0, scene([0.0, 0.2, 0.15, 0.0], 1.0, Tune::Campfire), chatter(4.0, 42.0, 0.45));
-    write(folder, "4-danger", 40.0, scene([0.0, 0.7, 0.0, 0.5], 1.0, Tune::Danger), Vec::new());
+    write(folder, "1-stars", 45.0, scene([0.9, 0.0, 0.0, 0.0], Scene::MUSIC, Tune::Stars), Vec::new());
+    write(folder, "2-morning-valley", 50.0, scene([0.0, 0.2, 0.2, 0.0], Scene::MUSIC, Tune::Morning), chatter(3.0, 46.0, 0.8));
+    write(folder, "3-campfire", 45.0, scene([0.0, 0.2, 0.15, 0.0], Scene::MUSIC, Tune::Campfire), chatter(3.0, 42.0, 0.8));
+    write(folder, "4-danger", 40.0, scene([0.0, 0.5, 0.0, 0.5], Scene::MUSIC, Tune::Danger), Vec::new());
     write(folder, "5-just-nature", 30.0, scene([0.0, 0.55, 0.7, 0.0], 0.0, Tune::Morning), chatter(2.0, 27.0, 0.5));
 
     let creatures = [

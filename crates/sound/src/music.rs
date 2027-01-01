@@ -144,7 +144,7 @@ impl Composer {
         let chord = style.chords[bar % 4];
         let loose = self.rng.range(0.0, 0.012);
         let mut note = |clip: &crate::Clip, pitch: i32, volume: f32, echo: f32| {
-            play(Note { clip: clip.clone(), after: loose, speed: semitones(pitch), volume, echo });
+            play(Note { clip: clip.clone(), after: loose, speed: semitones(pitch), volume, echo, spoken: false });
         };
         // The melody waits for the first two bars, and sits out now and then.
         let sings = bar >= 2 && bar % 16 < 14;
@@ -210,7 +210,14 @@ impl Composer {
         }
         // A last chord before the rest.
         if bar == PLAY - 1 && step == BAR - 1 {
-            play(Note { clip: library.bell.clone(), after: eighth, speed: semitones(style.chords[0][2] - 12), volume: 0.16, echo: 0.8 });
+            play(Note {
+                clip: library.bell.clone(),
+                after: eighth,
+                speed: semitones(style.chords[0][2] - 12),
+                volume: 0.16,
+                echo: 0.8,
+                spoken: false,
+            });
         }
     }
 }

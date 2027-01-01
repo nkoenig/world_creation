@@ -207,7 +207,7 @@ fn the_menu_turns_off_the_music_and_then_everything() {
     let mut ear = village();
     ear.player.wait(0.2);
     ear.heard();
-    assert_eq!((ear.scene.volume, ear.scene.music), (1.0, 1.0));
+    assert_eq!((ear.scene.volume, ear.scene.music), (1.0, Scene::MUSIC));
     ear.player.press("Menu");
     ear.player.press("Sound: on");
     ear.player.press("Sound: no music");
@@ -218,7 +218,7 @@ fn the_menu_turns_off_the_music_and_then_everything() {
     assert!(ear.heard().is_empty(), "no orders pile up");
     ear.player.press("Sound: off");
     ear.heard();
-    assert_eq!((ear.scene.volume, ear.scene.music), (1.0, 1.0));
+    assert_eq!((ear.scene.volume, ear.scene.music), (1.0, Scene::MUSIC));
     for choice in SoundChoice::EACH {
         assert_eq!(SoundChoice::from_name(choice.name()), Some(choice));
     }
@@ -231,7 +231,7 @@ fn a_creature_tries_out_its_new_voice_in_the_builder() {
     ear.player.wait(0.2);
     std::thread::sleep(std::time::Duration::from_millis(300));
     ear.heard();
-    assert!(ear.scene.music > 0.0 && ear.scene.music < 1.0);
+    assert!(ear.scene.music > 0.0 && ear.scene.music < Scene::MUSIC);
     let before = ear.voices;
     ear.player.press("Surprise me");
     let mut spoke = false;

@@ -24,7 +24,7 @@ const STEP: usize = 48;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sound {
     /// How high it speaks, in hertz. Big creatures are deeper, but all of them stay within
-    /// about an octave, because very deep and very high voices are not nice to listen to.
+    /// half an octave, because very deep and very high voices are not nice to listen to.
     pub pitch: f32,
     /// How long the throat is. Above 1 sounds bigger.
     pub throat: f32,
@@ -41,23 +41,23 @@ pub struct Sound {
 impl Sound {
     pub fn of(species: &Species) -> Self {
         let (pitch, throat) = match species.body {
-            Body::Slider => (370.0, 0.88),
-            Body::TwoLegs => (320.0, 0.97),
-            Body::FourLegs => (262.0, 1.1),
+            Body::Slider => (295.0, 0.95),
+            Body::TwoLegs => (270.0, 1.0),
+            Body::FourLegs => (230.0, 1.08),
         };
         let tall = match species.legs {
             _ if species.body == Body::Slider => 1.0,
-            Legs::Stilts => 0.92,
-            Legs::Hooves => 0.96,
+            Legs::Stilts => 0.95,
+            Legs::Hooves => 0.97,
             Legs::Paws => 1.0,
-            Legs::Webbed => 1.05,
+            Legs::Webbed => 1.03,
         };
         let base = Self { pitch: pitch * tall, throat: throat / tall.sqrt(), breath: 0.10, growl: 0.0, chirp: 0.05, nose: 0.0 };
         match species.head {
             Head::LongEars => Self { breath: 0.16, ..base },
             Head::Snout => Self { pitch: base.pitch * 0.95, nose: 0.6, ..base },
-            Head::Horns => Self { pitch: base.pitch * 0.85, throat: base.throat * 1.08, growl: 0.2, ..base },
-            Head::Beak => Self { pitch: base.pitch * 1.18, throat: base.throat * 0.9, chirp: 0.12, breath: 0.05, ..base },
+            Head::Horns => Self { pitch: base.pitch * 0.92, throat: base.throat * 1.08, growl: 0.2, ..base },
+            Head::Beak => Self { pitch: base.pitch * 1.07, throat: base.throat * 0.97, chirp: 0.12, breath: 0.05, ..base },
         }
     }
 }
@@ -78,6 +78,10 @@ enum Start {
     /// w, y
     Glide,
 }
+
+/// The first note of a tune is between these steps of the scale, which are G3 and D4.
+const LOWEST_HOME: i32 = -2;
+const HIGHEST_HOME: i32 = 1;
 
 /// How a creature says something.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -147,7 +151,7 @@ impl Voice {
             Feeling::Scared => (&[3, 4, 3, 4], 0.6),
         };
         // Creatures of one village sing in slightly different ranges.
-        let home = nearest_step(self.sound.pitch) + pick(rng, 3) as i32 - 1;
+        let home = (nearest_step(self.sound.pitch) + pick(rng, 3) as i32 - 1).clamp(LOWEST_HOME, HIGHEST_HOME);
         let mut after = 0.0;
         let last = steps.len() - 1;
         steps

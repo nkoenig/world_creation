@@ -37,6 +37,8 @@ pub struct Scene {
 }
 
 impl Scene {
+    /// How loud music is in the game. It stays behind the creatures.
+    pub const MUSIC: f32 = 0.7;
     pub const SILENT: Self = Self { volume: 0.0, places: [0.0; 4], music: 0.0, tune: Tune::Stars };
 }
 
@@ -58,6 +60,7 @@ struct Playing {
     speed: f32,
     gains: [f32; 2],
     echo: f32,
+    spoken: bool,
     rank: Rank,
     /// Samples to wait.
     wait: u32,
@@ -73,6 +76,7 @@ impl Playing {
             speed: note.speed,
             gains: [angle.cos() * volume, angle.sin() * volume],
             echo: note.echo,
+            spoken: note.spoken,
             rank,
             wait: (note.after * RATE as f32) as u32,
         }
@@ -101,6 +105,8 @@ pub struct Mixer {
     volume: f32,
     places: [f32; 4],
     music: f32,
+    /// The music gets softer while someone speaks. 1 is not at all.
+    duck: f32,
     composer: Composer,
     sounds: Vec<Playing>,
     notes: Vec<Playing>,
@@ -119,6 +125,7 @@ impl Mixer {
             volume: 0.0,
             places: [0.0; 4],
             music: 0.0,
+            duck: 1.0,
             composer: Composer::new(Tune::Stars),
             sounds: Vec::with_capacity(MOST_SOUNDS),
             notes: Vec::with_capacity(MOST_NOTES),
@@ -193,8 +200,13 @@ impl Mixer {
             let (notes, rng) = (&mut self.notes, &mut self.rng);
             self.composer.tick(self.library, |note| add(notes, Playing::new(note, 1.0, rng.range(-0.45, 0.45), Rank::Normal)));
         }
+        // A voice close by pushes the music back a lot, and one far away only a little.
+        let speaking = self.sounds.iter().filter(|p| p.spoken && p.wait == 0).map(|p| p.gains[0] + p.gains[1]).fold(0.0, f32::max);
+        let goal = 1.0 - 0.5 * (speaking / 0.5).min(1.0);
+        // Quick to step back and slow to return, so that it does not pump between words.
+        self.duck += (goal - self.duck) * if goal < self.duck { 0.0005 } else { 0.00002 };
         let mut wet = 0.0;
-        for (playing, gain) in [(&mut self.sounds, 1.0), (&mut self.notes, self.music)] {
+        for (playing, gain) in [(&mut self.sounds, 1.0), (&mut self.notes, self.music * self.duck)] {
             playing.retain_mut(|p| {
                 let Some(sample) = p.next() else { return false };
                 let sample = sample * gain;

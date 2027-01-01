@@ -189,7 +189,7 @@ fn surroundings(
         speaker.set(Scene::SILENT);
         return;
     }
-    let music = if *choice == SoundChoice::All { 1.0 } else { 0.0 };
+    let music = if *choice == SoundChoice::All { Scene::MUSIC } else { 0.0 };
     if builder.is_some_and(|b| b.draft.is_some()) {
         // A calm place to think.
         speaker.set(Scene { volume: 1.0, places: [0.0, 0.15, 0.0, 0.0], music: music * 0.7, tune: Tune::Morning });

@@ -123,7 +123,8 @@ Every sound is made by our own code in `crates/sound`. There are no sound files,
 
 **What a creature sounds like** depends on its parts. The body and legs set the pitch. Horns add a soft growl, a beak slides between notes, a snout talks through the nose. Rules from the design team:
 
-- All species stay within about an octave, from 205 to 440 hertz. Nobody is very deep or very high.
+- All species speak at 200 to 320 hertz, and their tunes stay below 540. Nobody is very deep or very high.
+- Music stays behind the voices. It plays at 70% volume, and steps back further while someone close by speaks.
 - They sing in the five-note scale that the music uses, so voices and music always fit together.
 - Voices hardly echo, and words do not run into each other.
 

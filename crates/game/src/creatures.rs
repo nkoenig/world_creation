@@ -65,7 +65,7 @@ pub type CreatureMaterial = ExtendedMaterial<StandardMaterial, CreatureMotion>;
 
 /// An actor that shows what its village is doing. It can be sent to another village at any time.
 #[derive(Component)]
-struct Creature {
+pub struct Creature {
     /// The village it plays in. `None` waits off stage.
     village: Option<Arc<Place>>,
     /// Which of the village's creatures it is. This decides its house.
@@ -78,6 +78,13 @@ struct Creature {
     phase: f32,
     speed: f32,
     at_plaza: bool,
+}
+
+impl Creature {
+    /// The village it is in, unless it waits off stage.
+    pub fn village_id(&self) -> Option<sim::state::VillageId> {
+        self.village.as_ref().map(|v| v.id)
+    }
 }
 
 #[derive(Resource)]

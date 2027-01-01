@@ -21,6 +21,7 @@ path = "src/bin/preview.rs"
 sim.workspace = true
 data.workspace = true
 save.workspace = true
+sound.workspace = true
 bevy = { workspace = true, features = [
   "std", "async_executor", "bevy_log", "bevy_asset", "bevy_winit",
   "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_post_process", "bevy_anti_alias",
@@ -30,6 +31,8 @@ bevy = { workspace = true, features = [
 
 [target.'cfg(target_os = "android")'.dependencies]
 bevy = { workspace = true, features = ["android-game-activity"] }
+# Only for its sound interface. The same version that Bevy uses.
+ndk = { version = "0.9", features = ["audio", "api-level-31"] }
 
 # Android runs Bevy without "multi_threaded": developers report uneven frame times with it on
 # 90 and 120 Hz phones (bevyengine/bevy#26282). Terrain is built on our own threads either way.

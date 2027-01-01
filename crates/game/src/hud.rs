@@ -11,6 +11,7 @@ mod tests;
 
 use crate::{
     Clock, WorldMap,
+    audio::SoundChoice,
     builder::{Builder, Outcome, Step},
     camera::{ButtonAreas, Level, Rig, Tap, View},
     effects::{Aim, reach},
@@ -22,6 +23,7 @@ use crate::{
     valley::{News, Valley, ValleySet},
 };
 use bevy::{prelude::*, render::renderer::RenderAdapterInfo, ui::UiGlobalTransform};
+pub use cards::nearest;
 use pieces::{Piece, spawn};
 use sim::{
     Action, Command as Order, Event as SimEvent, Reason, Speed, WishEnding,
@@ -60,12 +62,17 @@ pub enum Press {
     Village,
     Back,
     Quality,
+    Sound,
     Test,
     /// Opens the creature builder.
     NewWorld,
     Build(Step),
     Continue,
 }
+
+/// A button was pressed.
+#[derive(Message)]
+pub struct Pressed;
 
 #[derive(Clone, PartialEq, Debug, Default)]
 pub enum Card {
@@ -136,6 +143,8 @@ impl Plugin for HudPlugin {
         app.init_resource::<Desk>()
             .init_resource::<SpeedTest>()
             .init_resource::<Builder>()
+            .init_resource::<SoundChoice>()
+            .add_message::<Pressed>()
             .add_systems(Startup, setup)
             .add_systems(PreUpdate, (note_button_areas, listen.after(ValleySet)))
             .add_systems(Update, (press, go_along, take_aim, readout, refresh, name_tags).chain().after(crate::camera::CameraSet));
@@ -214,9 +223,10 @@ pub(crate) fn press(
     mut valley: ResMut<Valley>,
     mut rig: ResMut<Rig>,
     mut clock: ResMut<Clock>,
-    mut quality: ResMut<Quality>,
+    (mut quality, mut sound): (ResMut<Quality>, ResMut<SoundChoice>),
     mut test: ResMut<SpeedTest>,
     mut session: ResMut<Session>,
+    mut pressed: MessageWriter<Pressed>,
 ) {
     for tap in taps.read() {
         let hit = buttons.iter().find(|b| area(b.1, b.2).contains(tap.position)).map(|b| b.0.clone());
@@ -229,6 +239,7 @@ pub(crate) fn press(
             }
             continue;
         };
+        pressed.write(Pressed);
         test.stop();
         let site = &map.0.terrain.site;
         let state = valley.world().state();
@@ -293,6 +304,7 @@ pub(crate) fn press(
             Press::Pause => clock.0.speed = if clock.0.speed == Speed::Paused { Speed::Normal } else { Speed::Paused },
             Press::Speed => clock.0.speed = if clock.0.speed == Speed::Double { Speed::Normal } else { Speed::Double },
             Press::Quality => *quality = quality.next(),
+            Press::Sound => *sound = sound.next(),
             Press::Test => {
                 desk.card = Card::None;
                 clock.0.speed = Speed::Normal;
@@ -491,7 +503,7 @@ fn refresh(
     clock: Res<Clock>,
     session: Res<Session>,
     test: Res<SpeedTest>,
-    quality: Res<Quality>,
+    (quality, sound): (Res<Quality>, Res<SoundChoice>),
     gpu: Option<Res<RenderAdapterInfo>>,
     mut parts: Query<(Entity, &Part, &mut Shown)>,
 ) {
@@ -511,7 +523,7 @@ fn refresh(
                 Card::Power(id) => cards::power(id, &desk, world, &rig),
                 Card::Wish(id) => cards::wish(*id, world),
                 Card::Village(id) => cards::village(*id, world),
-                Card::Menu => cards::menu(&desk, *quality),
+                Card::Menu => cards::menu(&desk, *quality, *sound),
                 Card::Welcome => cards::welcome(world),
             },
             Part::Toasts => {

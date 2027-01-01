@@ -1,7 +1,7 @@
 //! The rules of One valley, tried on small set-up worlds.
 
 use sim::{
-    Action, Command, Event, Reason, Refusal, Rules, State, TileGrid, WishEnding, World,
+    Action, Command, Event, Reason, Refusal, Rules, Species, State, TileGrid, WishEnding, World,
     rules::{Chance, Effect, Field},
 };
 use std::sync::{Arc, LazyLock};
@@ -63,6 +63,19 @@ fn the_same_world_repeats_exactly_and_continues_after_loading() {
     assert_eq!(first.hash(), second.hash());
     assert_ne!(first.hash(), world(6).hash());
     assert!(World::from_bytes(b"not a world", RULES.clone(), GRID.clone()).is_none());
+}
+
+#[test]
+fn worlds_from_before_the_creature_builder_still_load() {
+    let species = Species { skin: 0xffffff, ..Species::STARTER };
+    let new = world(5).with_species(species);
+    let bytes = new.to_bytes();
+    let load = |bytes: &[u8]| World::from_bytes(bytes, RULES.clone(), GRID.clone());
+    assert_eq!(load(&bytes).unwrap().state().species, species);
+    // The species comes last: five parts of one byte and three colors of four. Older worlds end before it.
+    let old = bytes.len() - 17;
+    assert_eq!(load(&bytes[..old]).unwrap().state().species, Species::STARTER);
+    assert!(load(&bytes[..bytes.len() - 2]).is_none(), "half a species is damage");
 }
 
 #[test]

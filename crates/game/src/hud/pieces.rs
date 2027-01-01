@@ -5,6 +5,8 @@ use bevy::prelude::*;
 
 pub const PANEL: Color = Color::srgba(0.06, 0.08, 0.16, 0.88);
 pub const BUTTON: Color = Color::srgba(0.14, 0.19, 0.36, 0.92);
+/// What the player has chosen.
+pub const PICKED: Color = Color::srgb(0.12, 0.52, 0.56);
 pub const STRONG: Color = Color::srgb(0.78, 0.45, 0.10);
 pub const FAINT: Color = Color::srgba(0.25, 0.27, 0.34, 0.85);
 pub const GOLD: Color = Color::srgb(1.0, 0.80, 0.30);
@@ -22,6 +24,12 @@ pub enum Piece {
         press: Press,
         label: String,
         color: Color,
+    },
+    /// A button that is one color from the palette.
+    Swatch {
+        press: Press,
+        color: u32,
+        chosen: bool,
     },
     /// A button with a bar under its label.
     Meter {
@@ -95,6 +103,17 @@ pub fn spawn(parent: &mut ChildSpawnerCommands, piece: &Piece) {
         }
         Piece::Button { press, label, color } => {
             parent.spawn((press.clone(), Solid, touchable, BackgroundColor(*color), children![words(label, 16.0)]));
+        }
+        Piece::Swatch { press, color, chosen } => {
+            let [_, r, g, b] = color.to_be_bytes();
+            parent.spawn((
+                press.clone(),
+                Solid,
+                Node { min_width: px(48), padding: UiRect::ZERO, ..touchable.clone() },
+                BackgroundColor(Color::srgb_u8(r, g, b)),
+                // A white ring around the chosen one.
+                Outline::new(px(3), px(1), if *chosen { Color::WHITE } else { Color::NONE }),
+            ));
         }
         Piece::Meter { press, label, share, color } => {
             parent.spawn((press.clone(), Solid, touchable, BackgroundColor(PANEL))).with_children(|inside| {

@@ -3,6 +3,7 @@
 // Bevy systems ask for what they need as arguments.
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
 
+pub mod builder;
 pub mod camera;
 pub mod creature_kit;
 pub mod creatures;
@@ -130,6 +131,6 @@ pub fn main() {
                 ..default()
             },
         ))
-        .add_plugins((saving::SavingPlugin, GamePlugin, hud::HudPlugin, speed_test::SpeedTestPlugin))
+        .add_plugins((saving::SavingPlugin, GamePlugin, hud::HudPlugin, builder::BuilderPlugin, speed_test::SpeedTestPlugin))
         .run();
 }

@@ -49,6 +49,7 @@ The first playable version is simpler, to find out whether the game is fun befor
 | Region level | The name of each village with "Soft", "Tough", "Very tough" or "Spoiled" |
 | News | Short messages at the top, at most 3 at a time. Close to one village, small news of the others is left out |
 | Welcome | One card in a new world: they live their own lives, messages tell what they do, a star is a wish |
+| Finding | "Go to the valley" shows the oldest village, wherever it lives now. If no village is in view, a "Find a village" button flies to the nearest |
 | Moving | The camera goes along when a village moves while the player watches it |
 | Menu | Camera shortcuts, graphics quality, speed test, new world |
 
@@ -66,6 +67,15 @@ Buttons use words. Icons, hints, tablet layout, text sizes and sound come later.
 | Evolution card | Two traits with pictures, a likelihood bar and a nudge button |
 | Codex | Species pages, and later the family tree |
 | Settings | Sound, text size, reduced motion, reduced flashing, quality, 30 or 60 fps |
+
+### The creature builder now
+
+- It opens by itself when there is no world yet, and from Menu, New world. The world stands still meanwhile. The old world is lost only after a second yes, and Back returns to it.
+- The creature stands on the meadow of the real planet, with the first village behind it, at 2.3 times its real size. A finger turns it. The Tail tab shows it from behind. It cheers after every change.
+- Five tabs for parts and three for colors. There are 16 colors, all from the palette in [ART.md](ART.md). A tab says so when its choices would change nothing, such as legs on a slider.
+- "Surprise me" always gives a new outline, and colors that can be told apart.
+- The parts change only how the creature looks. Traits that do something come with evolution.
+- Still missing: the home biome, which needs the planet of task 2.1, and a name for the species, which comes with the codex.
 
 The evolution card does not stop time or cover the world. If the player does nothing, evolution goes ahead by itself.
 

@@ -10,11 +10,15 @@ use crate::{
     lifecycle::Session,
     quality::Quality,
 };
+use bevy::math::{Rect, Vec2};
 use sim::{
     Action, Command as Order, RADIUS, Refusal, Speed, Village, World,
     rules::{Effect, Level as PowerLevel},
     state::{VillageId, WishId},
 };
+
+/// A view this close to the middle of a village shows some of its houses.
+const AMONG_HOUSES: f32 = 25.0;
 
 /// The village closest to the middle of the screen.
 pub fn nearest(map: &Map, rig: &Rig, within: f32) -> Option<VillageId> {
@@ -128,13 +132,31 @@ pub fn wishes(desk: &Desk, world: &World) -> Vec<Piece> {
         .collect()
 }
 
-pub fn powers(world: &World, level: Level) -> Vec<Piece> {
+pub fn powers(world: &World, map: &Map, rig: &Rig, screen: Vec2) -> Vec<Piece> {
+    let level = rig.level;
+    let on_screen = |at: Vec2| Rect::from_corners(Vec2::ZERO, screen).contains(at);
+    let in_view = |p: &std::sync::Arc<crate::Place>| rig.project(p.center(map), screen).is_some_and(on_screen);
+    let sees_village = match level {
+        // Close to the houses, the middle of the village can be off the screen.
+        Level::Village => {
+            nearest(map, rig, AMONG_HOUSES).is_some()
+                || nearest(map, rig, super::AIM_REACH).is_some_and(|id| map.places().iter().any(|p| p.id == id && in_view(p)))
+        }
+        _ => map.places().iter().any(in_view),
+    };
+    let find = || strong(Press::Village, "Find a village");
     let wanted = match level {
         Level::Planet => return vec![Piece::Row(vec![button(Press::Region, "Go to the valley")])],
         Level::Region => PowerLevel::Region,
         Level::Village => PowerLevel::Village,
     };
-    let mut row = vec![if level == Level::Region { button(Press::Village, "Closer") } else { button(Press::Region, "Farther") }];
+    let mut row = match level {
+        Level::Region if sees_village => vec![button(Press::Village, "Closer")],
+        Level::Region => vec![find()],
+        _ if sees_village => vec![button(Press::Region, "Farther")],
+        // Nobody lives here, so there is nobody to use a power on.
+        _ => return vec![Piece::Row(vec![button(Press::Region, "Farther"), find()])],
+    };
     row.extend(world.rules().powers.iter().filter(|(_, p)| p.level == wanted).map(|(id, power)| {
         let cost = world.cost(power);
         let color = if world.state().belief >= cost { super::pieces::BUTTON } else { FAINT };
@@ -219,7 +241,7 @@ pub fn menu(desk: &Desk, quality: Quality) -> Vec<Piece> {
         Piece::Row(vec![
             button(Press::Quality, format!("Graphics: {}", quality.name())),
             button(Press::Test, "Speed test"),
-            button(Press::AskNew, "New world"),
+            button(Press::NewWorld, "New world"),
             button(Press::Close, "Close"),
         ]),
     ])]
@@ -234,13 +256,6 @@ pub fn welcome(world: &World) -> Vec<Piece> {
             15.0,
         ),
         Piece::Row(vec![strong(Press::Close, "Watch them")]),
-    ])]
-}
-
-pub fn ask_new() -> Vec<Piece> {
-    vec![Piece::Panel(vec![
-        text("Start a new world? This one will be gone for good.", 18.0),
-        Piece::Row(vec![strong(Press::New, "Start a new world"), button(Press::Close, "Keep this one")]),
     ])]
 }
 

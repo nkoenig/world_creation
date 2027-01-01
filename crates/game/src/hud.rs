@@ -3,6 +3,7 @@
 //! Each part of the screen is described as a small tree of texts and buttons. A part is built again
 //! only when its description changes.
 
+mod build;
 mod cards;
 mod pieces;
 #[cfg(test)]
@@ -10,6 +11,7 @@ mod tests;
 
 use crate::{
     Clock, WorldMap,
+    builder::{Builder, Outcome, Step},
     camera::{ButtonAreas, Level, Rig, Tap, View},
     effects::{Aim, reach},
     lifecycle::Session,
@@ -59,8 +61,9 @@ pub enum Press {
     Back,
     Quality,
     Test,
-    AskNew,
-    New,
+    /// Opens the creature builder.
+    NewWorld,
+    Build(Step),
     Continue,
 }
 
@@ -72,7 +75,6 @@ pub enum Card {
     Wish(WishId),
     Village(VillageId),
     Menu,
-    AskNew,
     /// Shown once in a new world.
     Welcome,
 }
@@ -112,6 +114,7 @@ enum Part {
     Wishes,
     Bottom,
     Toasts,
+    Builder,
     Cover,
 }
 
@@ -132,6 +135,7 @@ impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Desk>()
             .init_resource::<SpeedTest>()
+            .init_resource::<Builder>()
             .add_systems(Startup, setup)
             .add_systems(PreUpdate, (note_button_areas, listen.after(ValleySet)))
             .add_systems(Update, (press, go_along, take_aim, readout, refresh, name_tags).chain().after(crate::camera::CameraSet));
@@ -164,9 +168,21 @@ fn setup(mut commands: Commands, picture: Res<WorldImage>) {
     commands.spawn(place(Part::Belief, Node { top: px(12), left: px(56), align_items: AlignItems::FlexStart, ..column.clone() }));
     commands.spawn(place(Part::Time, Node { top: px(12), right: px(24), column_gap: px(8), ..default() }));
     commands.spawn(place(Part::Wishes, Node { top: px(76), right: px(24), align_items: AlignItems::FlexEnd, ..column.clone() }));
-    let middle = Node { width: percent(100), align_items: AlignItems::Center, ..column };
+    let middle = Node { width: percent(100), align_items: AlignItems::Center, ..column.clone() };
     commands.spawn(place(Part::Toasts, Node { top: px(68), row_gap: px(6), ..middle.clone() }));
     commands.spawn(place(Part::Bottom, Node { bottom: px(16), ..middle.clone() }));
+    commands.spawn(place(
+        Part::Builder,
+        Node {
+            top: px(12),
+            bottom: px(12),
+            right: px(24),
+            width: px(488),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::SpaceBetween,
+            ..column
+        },
+    ));
     commands
         .spawn((place(Part::Cover, Node { height: percent(100), justify_content: JustifyContent::Center, ..middle }), GlobalZIndex(10)));
 }
@@ -175,8 +191,12 @@ type Buttons<'w, 's> = Query<'w, 's, (&'static Press, &'static ComputedNode, &'s
 type Solids<'w, 's> = Query<'w, 's, (&'static ComputedNode, &'static UiGlobalTransform), With<Solid>>;
 
 /// Tells the camera which touches belong to the interface.
-fn note_button_areas(mut areas: ResMut<ButtonAreas>, solids: Solids) {
+fn note_button_areas(mut areas: ResMut<ButtonAreas>, solids: Solids, builder: Res<Builder>, screen: Res<ScreenSize>) {
     areas.0.clear();
+    if builder.draft.is_some() {
+        // A finger turns the creature instead of moving the world.
+        areas.0.push(Rect::from_corners(Vec2::ZERO, screen.0));
+    }
     areas.0.extend(solids.iter().map(|(node, place)| area(node, place)));
 }
 
@@ -185,12 +205,12 @@ fn area(node: &ComputedNode, place: &UiGlobalTransform) -> Rect {
     Rect::from_center_size(place.translation * scale, node.size() * scale)
 }
 
-fn press(
+pub(crate) fn press(
     mut taps: MessageReader<Tap>,
     (buttons, solids): (Buttons, Solids),
     map: Res<WorldMap>,
     screen: Res<ScreenSize>,
-    mut desk: ResMut<Desk>,
+    (mut desk, mut builder): (ResMut<Desk>, ResMut<Builder>),
     mut valley: ResMut<Valley>,
     mut rig: ResMut<Rig>,
     mut clock: ResMut<Clock>,
@@ -201,7 +221,10 @@ fn press(
     for tap in taps.read() {
         let hit = buttons.iter().find(|b| area(b.1, b.2).contains(tap.position)).map(|b| b.0.clone());
         let Some(action) = hit else {
-            if !solids.iter().any(|s| area(s.0, s.1).contains(tap.position)) && !matches!(desk.card, Card::Power(_)) {
+            if builder.draft.is_none()
+                && !solids.iter().any(|s| area(s.0, s.1).contains(tap.position))
+                && !matches!(desk.card, Card::Power(_))
+            {
                 desk.card = touch_world(tap.position, &map, &screen, &rig, &valley);
             }
             continue;
@@ -256,7 +279,11 @@ fn press(
                 rig.fly(View { distance: View::region(site).distance, ..view });
             }
             Press::Region => {
-                rig.fly(View::region(site));
+                // The oldest village can have moved away from where the valley began.
+                match map.0.places().first().filter(|p| !p.layout.first) {
+                    Some(oldest) => look_at(oldest.id, &mut rig, false),
+                    None => rig.fly(View::region(site)),
+                }
                 if state.tick < NEW_WORLD && !desk.welcomed {
                     desk.welcomed = true;
                     desk.card = Card::Welcome;
@@ -275,12 +302,23 @@ fn press(
                 clock.0.speed = Speed::Normal;
                 test.start();
             }
-            Press::AskNew => desk.card = Card::AskNew,
-            Press::New => {
-                *valley = Valley::new(dice());
-                *desk = Desk::default();
-                rig.fly(View::region(site));
+            Press::NewWorld => {
+                *desk = Desk { names: std::mem::take(&mut desk.names), welcomed: desk.welcomed, ..default() };
+                builder.open(&mut rig, &map, clock.0.speed);
             }
+            Press::Build(step) => match builder.step(step) {
+                Outcome::Stay => {}
+                Outcome::NewWorld(species) => {
+                    *valley = Valley::with_species(dice(), species);
+                    *desk = Desk { card: Card::Welcome, welcomed: true, ..default() };
+                    clock.0.speed = Speed::Normal;
+                    rig.fly_in(View::village(site), 2.5);
+                }
+                Outcome::BackTo(view, speed) => {
+                    clock.0.speed = speed;
+                    rig.fly_in(view, 1.5);
+                }
+            },
             Press::Continue => {
                 if session.welcome_back {
                     session.welcome_back = false;
@@ -367,7 +405,7 @@ fn listen(
     saver: Option<ResMut<Saver>>,
     time: Res<Time<Real>>,
     session: Res<Session>,
-    (map, rig): (Res<WorldMap>, Res<Rig>),
+    (map, rig, builder): (Res<WorldMap>, Res<Rig>, Res<Builder>),
     mut desk: ResMut<Desk>,
 ) {
     let desk = &mut *desk;
@@ -412,7 +450,7 @@ fn listen(
         };
         desk.say(message);
     }
-    if !session.welcome_back {
+    if !session.welcome_back && builder.draft.is_none() {
         let dt = time.delta_secs().min(0.1);
         desk.explain = (desk.explain - dt).max(0.0);
         desk.toasts.iter_mut().for_each(|t| t.1 -= dt);
@@ -452,7 +490,7 @@ fn readout(time: Res<Time<Real>>, chunks: Res<Chunks>, mut desk: ResMut<Desk>, m
 fn refresh(
     mut commands: Commands,
     desk: Res<Desk>,
-    valley: Res<Valley>,
+    (valley, builder, map, screen): (Res<Valley>, Res<Builder>, Res<WorldMap>, Res<ScreenSize>),
     rig: Res<Rig>,
     clock: Res<Clock>,
     session: Res<Session>,
@@ -464,16 +502,20 @@ fn refresh(
     let world = valley.world();
     for (entity, part, mut shown) in &mut parts {
         let new = match part {
+            Part::Builder => {
+                builder.draft.as_ref().map(|d| build::builder(d, desk.toasts.first().map(|t| t.0.as_str()))).unwrap_or_default()
+            }
+            // The builder has the screen to itself.
+            _ if builder.draft.is_some() && *part != Part::Cover => Vec::new(),
             Part::Belief => cards::belief(&desk, world),
             Part::Time => cards::time(clock.0.speed),
             Part::Wishes => cards::wishes(&desk, world),
             Part::Bottom => match &desk.card {
-                Card::None => cards::powers(world, rig.level),
+                Card::None => cards::powers(world, &map.0, &rig, screen.0),
                 Card::Power(id) => cards::power(id, &desk, world, &rig),
                 Card::Wish(id) => cards::wish(*id, world),
                 Card::Village(id) => cards::village(*id, world),
                 Card::Menu => cards::menu(&desk, *quality),
-                Card::AskNew => cards::ask_new(),
                 Card::Welcome => cards::welcome(world),
             },
             Part::Toasts => {

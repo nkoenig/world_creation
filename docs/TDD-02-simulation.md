@@ -196,6 +196,8 @@ pub struct Species {
 }
 ```
 
+**So far** there is one species in each world, and it holds only the parts and colors from the creature builder (`species.rs`). It is saved after the rest of the world, so that worlds from before the builder still load. They get the starter creature.
+
 Collections use `BTreeMap` rather than `HashMap`, because a fixed order is needed for repeatable worlds.
 
 **Slots:** cover, limbs, head, tail and back, senses, size.

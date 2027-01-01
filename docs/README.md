@@ -34,4 +34,5 @@ Start with the PRD. It says what we are building and why. The TDDs say how.
 | 2026-12-30 | Stylized 3D, creature builder, death without gore and no game over, "wishes", Belief and Grit meters | Design team |
 | 2026-12-30 | Bevy engine. Claude writes all the code, the design team reviews results | Design team |
 | 2026-12-30 | Family first with no ads or data collection, mid-range Android, 15 to 20 hour worlds | Design team |
+| 2027-01-01 | The creature builder comes first in milestone M2 | Design team |
 | Proposed | The six ages, power list, wish list, trait list and all balance numbers | Open for changes |

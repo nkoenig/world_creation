@@ -1,6 +1,6 @@
 //! Everything about a world that is saved.
 
-use crate::{events::Reason, land::Land, random::Streams, rules::Effect};
+use crate::{events::Reason, land::Land, random::Streams, rules::Effect, species::Species};
 use serde::{Deserialize, Serialize};
 
 pub type VillageId = u32;
@@ -23,6 +23,9 @@ pub struct State {
     pub(crate) recent_wishes: Vec<String>,
     pub(crate) random: Streams,
     pub(crate) next_id: u32,
+    /// The creatures that live here. Saved after everything else, because the first worlds did not have it.
+    #[serde(skip)]
+    pub species: Species,
 }
 
 /// Four sides of a village's character, each 0 to 1.
